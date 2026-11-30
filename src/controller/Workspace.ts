@@ -14,6 +14,7 @@ import * as modelWorkspace from "../model/Workspace.js";
 import ControllerUpload from "./Upload.js";
 import ControllerDocument from "./Document.js";
 import ToolRag from "../tool/Rag.js";
+import * as ragProcess from "../tool/rag/Process.js";
 
 export default class Workspace {
     // Variable
@@ -47,55 +48,6 @@ export default class Workspace {
         }
 
         return resultList;
-    };
-
-    private ragUpdateNormalize = (name: string): string => {
-        return name.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
-    };
-
-    private ragTableUpdate = async (mcpSessionId: string, fileNameOld: string, fileNameNew: string): Promise<string> => {
-        let result = "error";
-
-        if (mcpSessionId !== "") {
-            const fileId = await database.pool
-                .query(`UPDATE "${mcpSessionId}_rag_file" SET name = $1 WHERE name = $2 RETURNING id;`, [fileNameNew, fileNameOld])
-                .then((queryResult: Pg.QueryResult<modelWorkspace.IragDatabaseQuery>) => {
-                    let result = 0;
-
-                    if (queryResult.rows.length > 0) {
-                        const queryRow = queryResult.rows[0];
-
-                        result = queryRow.id;
-                    }
-
-                    return result;
-                })
-                .catch((error: Error) => {
-                    helperSrc.writeLog("Workspace.ts - ragTableUpdate() - catch()", error.message);
-
-                    return -1;
-                });
-
-            if (fileId === 0) {
-                result = "missing";
-            } else if (fileId > 0) {
-                result = await database.pool
-                    .query(
-                        `UPDATE "${mcpSessionId}_rag_node" SET name = $1, name_normalized = $2 WHERE file_id = $3 AND name = $4 AND type = 'file';`,
-                        [fileNameNew, this.ragUpdateNormalize(fileNameNew), fileId, fileNameOld]
-                    )
-                    .then(() => {
-                        return "updated";
-                    })
-                    .catch((error: Error) => {
-                        helperSrc.writeLog("Workspace.ts - ragTableUpdate() - catch()", error.message);
-
-                        return "error";
-                    });
-            }
-        }
-
-        return result;
     };
 
     private tableInsert = async (mcpSessionId: string, name: string): Promise<boolean> => {
@@ -597,7 +549,7 @@ export default class Workspace {
                         let ragTableUpdate = "missing";
 
                         if (fileDetailOld.baseName) {
-                            ragTableUpdate = await this.ragTableUpdate(mcpSessionId, fileDetailOld.name, `${name}.${fileDetailOld.extension}`);
+                            ragTableUpdate = await ragProcess.databaseRename(mcpSessionId, `${name}.${fileDetailOld.extension}`, fileDetailOld.name);
                         }
 
                         if (ragTableUpdate === "updated") {

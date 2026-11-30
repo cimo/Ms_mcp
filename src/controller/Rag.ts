@@ -126,7 +126,7 @@ export default class Rag {
 
                     helperSrc.responseBody({ state: "ko", message: "Missing or invalid header." }, response, 500);
                 } else {
-                    const pathFile = `${helperSrc.PATH_ROOT}${helperSrc.PATH_FILE}input/${mcpSessionId}/workspace/rag_graph.html`;
+                    const pathFile = `${helperSrc.PATH_ROOT}${helperSrc.PATH_FILE}input/${mcpSessionId}/workspace/graphify.html`;
 
                     helperSrc.fileReadStream(pathFile).then((resultFileReadStream) => {
                         if (!Buffer.isBuffer(resultFileReadStream)) {

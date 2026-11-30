@@ -36,10 +36,6 @@ export interface IapiInfoUpdateBody {
     note: string;
 }
 
-export interface IragDatabaseQuery {
-    id: number;
-}
-
 export interface Idata {
     id: number;
     name: string;
