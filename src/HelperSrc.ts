@@ -4,6 +4,7 @@ import { exec, execFile, ChildProcess } from /* webpackIgnore: true */ "child_pr
 import { Ce } from "@cimo/environment/dist/src/Main.js";
 
 // Custom
+import { AsyncLocalStorage } from /* webpackIgnore: true */ "async_hooks";
 import { Request, Response } from /* webpackIgnore: true */ "express";
 // Custom
 
@@ -28,6 +29,7 @@ export const IS_DEBUG = Ce.checkVariable("MS_M_IS_DEBUG") || (process.env["MS_M_
 export const NODE_ENV = Ce.checkVariable("MS_M_NODE_ENV") || (process.env["MS_M_NODE_ENV"] as string);
 export const URL_ROOT = Ce.checkVariable("MS_M_URL_ROOT") || (process.env["MS_M_URL_ROOT"] as string);
 export const URL_CORS_ORIGIN = Ce.checkVariable("MS_M_URL_CORS_ORIGIN") || (process.env["MS_M_URL_CORS_ORIGIN"] as string);
+export const TRUST_PROXY = Ce.checkVariable("MS_M_TRUST_PROXY") || (process.env["MS_M_TRUST_PROXY"] as string);
 export const PATH_CERTIFICATE_KEY = Ce.checkVariable("MS_M_PATH_CERTIFICATE_KEY");
 export const PATH_CERTIFICATE_CRT = Ce.checkVariable("MS_M_PATH_CERTIFICATE_CRT");
 export const PATH_CERTIFICATE_PEM = Ce.checkVariable("MS_M_PATH_CERTIFICATE_PEM");
@@ -833,17 +835,23 @@ export const checkUriComponent = (value: string): boolean => {
 
 // Custom
 export const headerClientIp = (request: Request): string => {
-    let result = "";
+    return request.ip || "";
+};
 
-    const forwarded = request.headers["x-forwarded-for"];
+const clientIpStorage = new AsyncLocalStorage<string>();
 
-    if (typeof forwarded === "string") {
-        result = forwarded;
-    } else if (Array.isArray(forwarded) && forwarded.length > 0) {
-        result = forwarded[0];
+export const clientIpRun = (clientIp: string, callback: () => void): void => {
+    clientIpStorage.run(clientIp, callback);
+};
+
+export const clientIpRead = (): string => {
+    const clientIp = clientIpStorage.getStore();
+
+    if (clientIp === undefined) {
+        return "";
     }
 
-    return result.split(",")[0] || request.ip || "";
+    return clientIp;
 };
 
 export const responseBody = (actionOperation: modelHelperSrc.IactionOperation, response: Response, mode: number): void => {

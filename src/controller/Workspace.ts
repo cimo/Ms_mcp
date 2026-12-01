@@ -291,6 +291,7 @@ export default class Workspace {
 
         this.app.post(
             "/api/workspace-retrieve",
+            this.limiter,
             Ca.authenticationMiddleware,
             Ca.identityMiddleware("mcp-session-id"),
             async (request: Request, response: Response) => {
@@ -765,6 +766,7 @@ export default class Workspace {
 
         this.app.post(
             "/api/workspace-info-query",
+            this.limiter,
             Ca.authenticationMiddleware,
             Ca.identityMiddleware("mcp-session-id"),
             async (request: Request, response: Response) => {

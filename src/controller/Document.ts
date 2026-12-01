@@ -7,27 +7,8 @@ export default class Document {
     // Variable
 
     // Method
-    private apiFileConverterLogin = async (): Promise<string> => {
-        return instance.apiFileConverter
-            .get<modelHelperSrc.IapiResponse>("/login", {
-                headers: {
-                    "Content-Type": "application/json"
-                }
-            })
-            .then((resultApi) => {
-                const data = resultApi.data;
-
-                return JSON.stringify(data, null, 2);
-            })
-            .catch((error: Error) => {
-                helperSrc.writeLog("Document.ts - apiFileConverterLogin() - catch()", error.message);
-
-                return "ko";
-            });
-    };
-
     private apiToPdf = async (signal: AbortSignal, formData: FormData): Promise<modelHelperSrc.IactionOperation> => {
-        return instance.apiFileConverter
+        return instance.sessionFileConverter.api
             .post<modelHelperSrc.IapiResponse>("/api/toPdf", { signal }, formData)
             .then((resultApi) => {
                 const data = resultApi.data;
@@ -47,46 +28,8 @@ export default class Document {
             });
     };
 
-    private apiFileConverterLogout = async (): Promise<string> => {
-        return instance.apiFileConverter
-            .get<modelHelperSrc.IapiResponse>("/logout", {
-                headers: {
-                    "Content-Type": "application/json"
-                }
-            })
-            .then((resultApi) => {
-                const data = resultApi.data;
-
-                return JSON.stringify(data, null, 2);
-            })
-            .catch((error: Error) => {
-                helperSrc.writeLog("Document.ts - apiFileConverterLogout() - catch()", error.message);
-
-                return "ko";
-            });
-    };
-
-    private apiFileDataExtractorLogin = async (): Promise<string> => {
-        return instance.apiFileDataExtractor
-            .get<modelHelperSrc.IapiResponse>("/login", {
-                headers: {
-                    "Content-Type": "application/json"
-                }
-            })
-            .then((resultApi) => {
-                const data = resultApi.data;
-
-                return JSON.stringify(data, null, 2);
-            })
-            .catch((error: Error) => {
-                helperSrc.writeLog("Document.ts - apiFileDataExtractorLogin() - catch()", error.message);
-
-                return "ko";
-            });
-    };
-
     private apiExtract = async (formData: FormData): Promise<modelHelperSrc.IactionOperation> => {
-        return instance.apiFileDataExtractor
+        return instance.sessionFileDataExtractor.api
             .post<modelHelperSrc.IapiResponse>("/api/extract", {}, formData)
             .then((resultApi) => {
                 const data = resultApi.data;
@@ -105,7 +48,7 @@ export default class Document {
     };
 
     private apiExtractCheck = async (uniqueId: string): Promise<modelHelperSrc.IactionOperation> => {
-        return instance.apiFileDataExtractor
+        return instance.sessionFileDataExtractor.api
             .post<modelHelperSrc.IapiResponse>(
                 "/api/extract-check",
                 {
@@ -128,7 +71,7 @@ export default class Document {
     };
 
     private apiExtractCancel = async (uniqueId: string): Promise<modelHelperSrc.IactionOperation> => {
-        return instance.apiFileDataExtractor
+        return instance.sessionFileDataExtractor.api
             .post<modelHelperSrc.IapiResponse>(
                 "/api/extract-cancel",
                 {
@@ -176,108 +119,76 @@ export default class Document {
         return resultExtractCheck;
     };
 
-    private apiFileDataExtractorLogout = async (): Promise<string> => {
-        return instance.apiFileDataExtractor
-            .get<modelHelperSrc.IapiResponse>("/logout", {
-                headers: {
-                    "Content-Type": "application/json"
-                }
-            })
-            .then((resultApi) => {
-                const data = resultApi.data;
-
-                return JSON.stringify(data, null, 2);
-            })
-            .catch((error: Error) => {
-                helperSrc.writeLog("Document.ts - apiFileDataExtractorLogout() - catch()", error.message);
-
-                return "ko";
-            });
-    };
-
     constructor() {}
 
-    execute = (
+    execute = async (
         fileDetail: modelHelperSrc.IfileDetail,
         pathCurrent: string,
         signal: AbortSignal,
         mcpSessionId: string
     ): Promise<modelHelperSrc.IactionOperation> => {
-        return instance.runWithContext(async () => {
-            const fileReadStream = await helperSrc.fileReadStream(`${pathCurrent}${fileDetail.name}`);
+        const fileReadStream = await helperSrc.fileReadStream(`${pathCurrent}${fileDetail.name}`);
 
-            if (!Buffer.isBuffer(fileReadStream)) {
-                helperSrc.writeLog("Document.ts - execute() - fileReadStream()", fileReadStream.toString());
+        if (!Buffer.isBuffer(fileReadStream)) {
+            helperSrc.writeLog("Document.ts - execute() - fileReadStream()", fileReadStream.toString());
 
-                return { state: "ko", message: "The file was not found in the workspace, check the name and try again." };
-            }
+            return { state: "ko", message: "The file was not found in the workspace, check the name and try again." };
+        }
 
-            const buffer = Buffer.from(fileReadStream);
-            const blob = new Blob([buffer], { type: fileDetail.mimeType });
+        const buffer = Buffer.from(fileReadStream);
+        const blob = new Blob([buffer], { type: fileDetail.mimeType });
 
-            if (signal.aborted) {
-                return { state: "ko", message: "Upload cancelled." };
-            }
+        if (signal.aborted) {
+            return { state: "ko", message: "Upload cancelled." };
+        }
 
-            if (fileDetail.category === "document" && fileDetail.extension !== "pdf") {
-                const formDataFileConverter = new FormData();
-                formDataFileConverter.append("file", blob, fileDetail.name);
+        if (fileDetail.category === "document" && fileDetail.extension !== "pdf") {
+            const formDataFileConverter = new FormData();
+            formDataFileConverter.append("file", blob, fileDetail.name);
 
-                await this.apiFileConverterLogin();
-
-                const resultToPdf = await this.apiToPdf(signal, formDataFileConverter);
-
-                await this.apiFileConverterLogout();
-
-                if (signal.aborted) {
-                    return { state: "ko", message: "Upload cancelled." };
-                }
-
-                if (resultToPdf.state !== "ok") {
-                    return resultToPdf;
-                }
-
-                const fileWriteStream = await helperSrc.fileWriteStream(
-                    `${pathCurrent}converted.pdf`,
-                    Buffer.from(resultToPdf.data as string, "base64")
-                );
-
-                if (typeof fileWriteStream !== "boolean") {
-                    helperSrc.writeLog("Document.ts - execute() - fileWriteStream()", fileWriteStream.toString());
-                }
-            }
-
-            const formDataFileDataExtractor = new FormData();
-            formDataFileDataExtractor.append("file", blob, fileDetail.name);
-            formDataFileDataExtractor.append("owner", mcpSessionId);
-
-            await this.apiFileDataExtractorLogin();
-
-            let resultExtract = await this.apiExtract(formDataFileDataExtractor);
-
-            if (resultExtract.state === "ok") {
-                resultExtract = await this.apiExtractResult(resultExtract.data as string, signal);
-            }
-
-            await this.apiFileDataExtractorLogout();
+            const resultToPdf = await instance.sessionFileConverter.execute(() => this.apiToPdf(signal, formDataFileConverter));
 
             if (signal.aborted) {
                 return { state: "ko", message: "Upload cancelled." };
             }
 
-            if (resultExtract.state !== "ok") {
-                return resultExtract;
+            if (resultToPdf.state !== "ok") {
+                return resultToPdf;
             }
 
-            const fileWriteStreamResult = await helperSrc.fileWriteStream(`${pathCurrent}result.md`, Buffer.from(resultExtract.data as string));
+            const fileWriteStream = await helperSrc.fileWriteStream(`${pathCurrent}converted.pdf`, Buffer.from(resultToPdf.data as string, "base64"));
 
-            if (typeof fileWriteStreamResult !== "boolean") {
-                helperSrc.writeLog("Document.ts - execute() - fileWriteStream()", fileWriteStreamResult.toString());
-
-                return { state: "error", message: "Service not available." };
+            if (typeof fileWriteStream !== "boolean") {
+                helperSrc.writeLog("Document.ts - execute() - fileWriteStream()", fileWriteStream.toString());
             }
+        }
 
-            return { state: "ok", message: "" };
-        });
+        const formDataFileDataExtractor = new FormData();
+        formDataFileDataExtractor.append("file", blob, fileDetail.name);
+        formDataFileDataExtractor.append("owner", mcpSessionId);
+
+        let resultExtract = await instance.sessionFileDataExtractor.execute(() => this.apiExtract(formDataFileDataExtractor));
+
+        if (resultExtract.state === "ok") {
+            resultExtract = await this.apiExtractResult(resultExtract.data as string, signal);
+        }
+
+        if (signal.aborted) {
+            return { state: "ko", message: "Upload cancelled." };
+        }
+
+        if (resultExtract.state !== "ok") {
+            return resultExtract;
+        }
+
+        const fileWriteStreamResult = await helperSrc.fileWriteStream(`${pathCurrent}result.md`, Buffer.from(resultExtract.data as string));
+
+        if (typeof fileWriteStreamResult !== "boolean") {
+            helperSrc.writeLog("Document.ts - execute() - fileWriteStream()", fileWriteStreamResult.toString());
+
+            return { state: "error", message: "Service not available." };
+        }
+
+        return { state: "ok", message: "" };
     };
 }

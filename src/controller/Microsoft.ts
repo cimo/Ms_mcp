@@ -221,11 +221,11 @@ export default class Microsoft {
             }
         });
 
-        this.app.get("/ad-verify", Ca.authenticationMiddleware, async (request: Request, response: Response) => {
+        this.app.get("/ad-check", Ca.authenticationMiddleware, async (request: Request, response: Response) => {
             const mcpBearerToken = request.headers["mcp-bearer-token"];
 
             if (typeof mcpBearerToken !== "string") {
-                helperSrc.writeLog("Microsoft.ts - api() - get(/ad-verify) - Error", "Missing or invalid header.");
+                helperSrc.writeLog("Microsoft.ts - api() - get(/ad-check) - Error", "Missing or invalid header.");
 
                 helperSrc.responseBody({ state: "ko", message: "Missing or invalid header." }, response, 500);
             } else {

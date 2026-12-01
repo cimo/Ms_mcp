@@ -238,6 +238,7 @@ export default class Skill {
 
         this.app.get(
             "/api/skill-retrieve",
+            this.limiter,
             Ca.authenticationMiddleware,
             Ca.identityMiddleware("mcp-session-id"),
             async (request: Request, response: Response) => {

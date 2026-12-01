@@ -240,6 +240,7 @@ export default class User {
     api = (): void => {
         this.app.get(
             "/api/user-query",
+            this.limiter,
             Ca.authenticationMiddleware,
             Ca.identityMiddleware("mcp-session-id"),
             async (request: Request, response: Response) => {

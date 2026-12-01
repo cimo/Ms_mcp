@@ -3,28 +3,8 @@ import * as helperSrc from "../../HelperSrc.js";
 import * as instance from "./Instance.js";
 import * as modelHelperSrc from "../../model/HelperSrc.js";
 
-const apiLogin = async (): Promise<string> => {
-    return instance.api
-        .get<modelHelperSrc.IapiResponse>("/login", {
-            headers: {
-                "Content-Type": "application/json",
-                Accept: "application/json"
-            }
-        })
-        .then((resultApi) => {
-            const data = resultApi.data;
-
-            return JSON.stringify(data, null, 2);
-        })
-        .catch((error: Error) => {
-            helperSrc.writeLog("Test.ts - apiLogin() - catch()", error.message);
-
-            return "ko";
-        });
-};
-
 const apiListTest = async (): Promise<string> => {
-    return instance.api
+    return instance.sessionAutomateTest.api
         .get<modelHelperSrc.IapiResponse>("/api/list-test", {
             headers: {
                 "Content-Type": "application/json",
@@ -50,7 +30,7 @@ const apiListTest = async (): Promise<string> => {
 };
 
 const apiRun = async (file: string, browser = "desktop_chrome"): Promise<string> => {
-    return instance.api
+    return instance.sessionAutomateTest.api
         .post<modelHelperSrc.IapiResponse>(
             "/api/run",
             {
@@ -84,7 +64,7 @@ const apiRun = async (file: string, browser = "desktop_chrome"): Promise<string>
 };
 
 const apiListVideo = async (video: string): Promise<string> => {
-    return instance.api
+    return instance.sessionAutomateTest.api
         .post<modelHelperSrc.IapiResponse>(
             "/api/list-video",
             {
@@ -115,48 +95,22 @@ const apiListVideo = async (video: string): Promise<string> => {
         });
 };
 
-const apiLogout = async (): Promise<string> => {
-    return instance.api
-        .get<modelHelperSrc.IapiResponse>("/logout", {
-            headers: {
-                "Content-Type": "application/json",
-                Accept: "application/json"
-            }
-        })
-        .then((resultApi) => {
-            const data = resultApi.data;
+export const execute = async (action: string, file?: string, video?: string, browser?: string): Promise<unknown> => {
+    let result: unknown = "";
 
-            return JSON.stringify(data, null, 2);
-        })
-        .catch((error: Error) => {
-            helperSrc.writeLog("Test.ts - apiLogout() - catch()", error.message);
+    if (action === "listTest") {
+        result = await instance.sessionAutomateTest.execute(() => apiListTest());
+    } else if (action === "run" && file && browser) {
+        result = await instance.sessionAutomateTest.execute(() => apiRun(file, browser));
+    } else if (action === "listVideo" && video) {
+        result = await instance.sessionAutomateTest.execute(() => apiListVideo(video));
+    }
 
-            return "ko";
-        });
-};
+    if (result === "ko") {
+        helperSrc.writeLog("Tester.ts - execute() - api()", "Service not available.");
 
-export const execute = (action: string, file?: string, video?: string, browser?: string): Promise<unknown> => {
-    return instance.runWithContext(async () => {
-        let result: unknown = "";
+        result = { message: "Service not available." };
+    }
 
-        await apiLogin();
-
-        if (action === "listTest") {
-            result = await apiListTest();
-        } else if (action === "run" && file && browser) {
-            result = await apiRun(file, browser);
-        } else if (action === "listVideo" && video) {
-            result = await apiListVideo(video);
-        }
-
-        if (result === "ko") {
-            helperSrc.writeLog("Tester.ts - execute() - api()", "Service not available.");
-
-            result = { message: "Service not available." };
-        }
-
-        await apiLogout();
-
-        return result;
-    });
+    return result;
 };
