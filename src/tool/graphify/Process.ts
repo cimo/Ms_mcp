@@ -172,6 +172,10 @@ export const htmlGenerate = async (mcpSessionId: string): Promise<string> => {
 };
 
 export const databaseStore = async (mcpSessionId: string, fileName: string): Promise<string> => {
+    if (!helperSrc.checkPathChild(`${helperSrc.PATH_ROOT}${helperSrc.PATH_FILE}input/${mcpSessionId}/workspace/`, Path.dirname(fileName))) {
+        return "Invalid path.";
+    }
+
     const pathCurrent = `${helperSrc.PATH_ROOT}${helperSrc.PATH_FILE}input/${mcpSessionId}/workspace/${Path.dirname(fileName)}/`;
 
     const fileReadStream = await helperSrc.fileReadStream(`${pathCurrent}result.md`);
@@ -196,7 +200,7 @@ export const databaseStore = async (mcpSessionId: string, fileName: string): Pro
     }
 
     if (resultStore.state === "ok") {
-        await helperSrc.fileWriteStream(`${pathCurrent}.rag_done`, Buffer.from(""));
+        await helperSrc.fileWriteStream(`${pathCurrent}.graphify_done`, Buffer.from(""));
 
         await htmlGenerate(mcpSessionId);
     } else if (resultStore.state === "ko") {
@@ -214,6 +218,10 @@ export const databaseStore = async (mcpSessionId: string, fileName: string): Pro
 
 export const databaseSearch = async (mcpSessionId: string, prompt: string, entityList: string[], rowList?: number[]): Promise<string> => {
     const resultSearch = await instance.sessionFileGraphify.execute(() => apiSearch(mcpSessionId, prompt, entityList, rowList ? rowList : []));
+
+    if (resultSearch.state === "ko") {
+        return JSON.stringify({ message: resultSearch.message });
+    }
 
     if (resultSearch.state !== "ok") {
         helperSrc.writeLog("Process.ts - databaseSearch() - apiSearch()", "Service not available.");

@@ -8,13 +8,12 @@ import { Ca } from "@cimo/authentication/dist/src/Main.js";
 // Source
 import * as helperSrc from "../HelperSrc.js";
 import * as database from "../Database.js";
+import * as instance from "../Instance.js";
 import * as modelHelperSrc from "../model/HelperSrc.js";
 import * as modelServer from "../model/Server.js";
 import * as modelWorkspace from "../model/Workspace.js";
 import ControllerUpload from "./Upload.js";
-import ControllerDocument from "./Document.js";
-import ToolRag from "../tool/Rag.js";
-import * as ragProcess from "../tool/rag/Process.js";
+import * as graphifyProcess from "../tool/graphify/Process.js";
 
 export default class Workspace {
     // Variable
@@ -22,10 +21,7 @@ export default class Workspace {
     private limiter: RateLimitRequestHandler;
     private sessionObject: Record<string, modelServer.Isession>;
     private controllerUpload: ControllerUpload;
-    private controllerDocument: ControllerDocument;
     private pathProcessList: string[];
-
-    private toolRag: ToolRag;
 
     // Method
     private checkField = (name: string | null, documentType: string | null, tag: string | null, note: string | null): string[] => {
@@ -55,7 +51,7 @@ export default class Workspace {
 
         if (mcpSessionId !== "") {
             isResult = await database.pool
-                .query(`INSERT INTO "${mcpSessionId}_document" (name, delete) VALUES ($1, false);`, [name])
+                .query(`INSERT INTO "${mcpSessionId}_workspace" (name, delete) VALUES ($1, false);`, [name])
                 .then(() => {
                     return true;
                 })
@@ -82,7 +78,7 @@ export default class Workspace {
         if (mcpSessionId !== "") {
             isResult = await database.pool
                 .query(
-                    `UPDATE "${mcpSessionId}_document" SET name = COALESCE($1, name), document_type = COALESCE($2, document_type), tag = COALESCE($3, tag), note = COALESCE($4, note) WHERE id = $5;`,
+                    `UPDATE "${mcpSessionId}_workspace" SET name = COALESCE($1, name), document_type = COALESCE($2, document_type), tag = COALESCE($3, tag), note = COALESCE($4, note) WHERE id = $5;`,
                     [name, documentType, tag, note, id]
                 )
                 .then(() => {
@@ -100,7 +96,7 @@ export default class Workspace {
 
     private tableSelect = (mcpSessionId: string, name: string): Promise<modelWorkspace.Idata | null> => {
         return database.pool
-            .query(`SELECT id, name, document_type, tag, note FROM "${mcpSessionId}_document" WHERE name = $1 AND NOT delete;`, [name])
+            .query(`SELECT id, name, document_type, tag, note FROM "${mcpSessionId}_workspace" WHERE name = $1 AND NOT delete;`, [name])
             .then((queryResult: Pg.QueryResult<modelWorkspace.IdatabaseQuery>) => {
                 const resultObject = {} as modelWorkspace.Idata;
 
@@ -128,7 +124,7 @@ export default class Workspace {
 
         if (mcpSessionId !== "") {
             isResult = await database.pool
-                .query(`UPDATE "${mcpSessionId}_document" SET delete = true WHERE id = $1;`, [id])
+                .query(`UPDATE "${mcpSessionId}_workspace" SET delete = true WHERE id = $1;`, [id])
                 .then(() => {
                     return true;
                 })
@@ -143,7 +139,9 @@ export default class Workspace {
     };
 
     private fileDelete = async (mcpSessionId: string, fileName: string): Promise<void> => {
-        await this.toolRag.delete().content({ fileName }, { sessionId: mcpSessionId });
+        if (this.sessionObject[mcpSessionId]) {
+            await graphifyProcess.databaseDelete(mcpSessionId, fileName);
+        }
 
         const fileData = await this.tableSelect(mcpSessionId, fileName);
 
@@ -152,15 +150,195 @@ export default class Workspace {
         }
     };
 
+    private apiToPdf = async (signal: AbortSignal, formData: FormData): Promise<modelHelperSrc.IactionOperation> => {
+        return instance.sessionFileConverter.api
+            .post<modelHelperSrc.IapiResponse>("/api/toPdf", { signal }, formData)
+            .then((resultApi) => {
+                const data = resultApi.data;
+
+                if (data.response.state !== "ok") {
+                    helperSrc.writeLog("Workspace.ts - apiToPdf() - Error", data.response.message as string);
+                }
+
+                return data.response;
+            })
+            .catch((error: Error) => {
+                if (!signal.aborted) {
+                    helperSrc.writeLog("Workspace.ts - apiToPdf() - catch()", error.message);
+                }
+
+                return { state: "error", message: "Service not available." };
+            });
+    };
+
+    private apiExtract = async (formData: FormData): Promise<modelHelperSrc.IactionOperation> => {
+        return instance.sessionFileDataExtractor.api
+            .post<modelHelperSrc.IapiResponse>("/api/extract", {}, formData)
+            .then((resultApi) => {
+                const data = resultApi.data;
+
+                if (data.response.state !== "ok") {
+                    helperSrc.writeLog("Workspace.ts - apiExtract() - Error", data.response.message as string);
+                }
+
+                return data.response;
+            })
+            .catch((error: Error) => {
+                helperSrc.writeLog("Workspace.ts - apiExtract() - catch()", error.message);
+
+                return { state: "error", message: "Service not available." };
+            });
+    };
+
+    private apiExtractCheck = async (uniqueId: string): Promise<modelHelperSrc.IactionOperation> => {
+        return instance.sessionFileDataExtractor.api
+            .post<modelHelperSrc.IapiResponse>(
+                "/api/extract-check",
+                {
+                    headers: {
+                        "Content-Type": "application/json"
+                    }
+                },
+                { uniqueId }
+            )
+            .then((resultApi) => {
+                const data = resultApi.data;
+
+                return data.response;
+            })
+            .catch((error: Error) => {
+                helperSrc.writeLog("Workspace.ts - apiExtractCheck() - catch()", error.message);
+
+                return { state: "error", message: "Service not available." };
+            });
+    };
+
+    private apiExtractCancel = async (uniqueId: string): Promise<modelHelperSrc.IactionOperation> => {
+        return instance.sessionFileDataExtractor.api
+            .post<modelHelperSrc.IapiResponse>(
+                "/api/extract-cancel",
+                {
+                    headers: {
+                        "Content-Type": "application/json"
+                    }
+                },
+                { uniqueId }
+            )
+            .then((resultApi) => {
+                const data = resultApi.data;
+
+                if (data.response.state !== "ok") {
+                    helperSrc.writeLog("Workspace.ts - apiExtractCancel() - Error", data.response.message as string);
+                }
+
+                return data.response;
+            })
+            .catch((error: Error) => {
+                helperSrc.writeLog("Workspace.ts - apiExtractCancel() - catch()", error.message);
+
+                return { state: "error", message: "Service not available." };
+            });
+    };
+
+    private apiExtractResult = async (uniqueId: string, signal: AbortSignal): Promise<modelHelperSrc.IactionOperation> => {
+        let resultExtractCheck = await this.apiExtractCheck(uniqueId);
+
+        while (resultExtractCheck.state === "queued" || resultExtractCheck.state === "running") {
+            if (signal.aborted) {
+                await this.apiExtractCancel(uniqueId);
+
+                return { state: "ko", message: "Upload cancelled." };
+            }
+
+            await new Promise((resolve) => setTimeout(resolve, 3 * 1000));
+
+            resultExtractCheck = await this.apiExtractCheck(uniqueId);
+        }
+
+        if (resultExtractCheck.state !== "ok") {
+            helperSrc.writeLog("Workspace.ts - apiExtractResult() - Error", resultExtractCheck.message as string);
+        }
+
+        return resultExtractCheck;
+    };
+
+    private extract = async (
+        fileDetail: modelHelperSrc.IfileDetail,
+        pathCurrent: string,
+        signal: AbortSignal,
+        mcpSessionId: string
+    ): Promise<modelHelperSrc.IactionOperation> => {
+        const fileReadStream = await helperSrc.fileReadStream(`${pathCurrent}${fileDetail.name}`);
+
+        if (!Buffer.isBuffer(fileReadStream)) {
+            helperSrc.writeLog("Workspace.ts - extract() - fileReadStream()", fileReadStream.toString());
+
+            return { state: "ko", message: "The file was not found in the workspace, check the name and try again." };
+        }
+
+        const buffer = Buffer.from(fileReadStream);
+        const blob = new Blob([buffer], { type: fileDetail.mimeType });
+
+        if (signal.aborted) {
+            return { state: "ko", message: "Upload cancelled." };
+        }
+
+        if (fileDetail.category === "document" && fileDetail.extension !== "pdf") {
+            const formDataFileConverter = new FormData();
+            formDataFileConverter.append("file", blob, fileDetail.name);
+
+            const resultToPdf = await instance.sessionFileConverter.execute(() => this.apiToPdf(signal, formDataFileConverter));
+
+            if (signal.aborted) {
+                return { state: "ko", message: "Upload cancelled." };
+            }
+
+            if (resultToPdf.state !== "ok") {
+                return resultToPdf;
+            }
+
+            const fileWriteStream = await helperSrc.fileWriteStream(`${pathCurrent}converted.pdf`, Buffer.from(resultToPdf.data as string, "base64"));
+
+            if (typeof fileWriteStream !== "boolean") {
+                helperSrc.writeLog("Workspace.ts - extract() - fileWriteStream()", fileWriteStream.toString());
+            }
+        }
+
+        const formDataFileDataExtractor = new FormData();
+        formDataFileDataExtractor.append("file", blob, fileDetail.name);
+        formDataFileDataExtractor.append("owner", mcpSessionId);
+
+        let resultExtract = await instance.sessionFileDataExtractor.execute(() => this.apiExtract(formDataFileDataExtractor));
+
+        if (resultExtract.state === "ok") {
+            resultExtract = await this.apiExtractResult(resultExtract.data as string, signal);
+        }
+
+        if (signal.aborted) {
+            return { state: "ko", message: "Upload cancelled." };
+        }
+
+        if (resultExtract.state !== "ok") {
+            return resultExtract;
+        }
+
+        const fileWriteStreamResult = await helperSrc.fileWriteStream(`${pathCurrent}result.md`, Buffer.from(resultExtract.data as string));
+
+        if (typeof fileWriteStreamResult !== "boolean") {
+            helperSrc.writeLog("Workspace.ts - extract() - fileWriteStream()", fileWriteStreamResult.toString());
+
+            return { state: "error", message: "Service not available." };
+        }
+
+        return { state: "ok", message: "" };
+    };
+
     constructor(app: Express.Express, limiter: RateLimitRequestHandler, sessionObject: Record<string, modelServer.Isession>) {
         this.app = app;
         this.limiter = limiter;
         this.sessionObject = sessionObject;
         this.controllerUpload = new ControllerUpload();
-        this.controllerDocument = new ControllerDocument();
         this.pathProcessList = [];
-
-        this.toolRag = new ToolRag(this.sessionObject);
     }
 
     tableCreate = async (mcpSessionId: string): Promise<boolean> => {
@@ -169,7 +347,7 @@ export default class Workspace {
         if (mcpSessionId !== "") {
             isResult = await database.pool
                 .query(
-                    `CREATE TABLE IF NOT EXISTS "${mcpSessionId}_document" (id INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, name TEXT NOT NULL, document_type TEXT, tag TEXT, note TEXT, delete BOOLEAN NOT NULL);`
+                    `CREATE TABLE IF NOT EXISTS "${mcpSessionId}_workspace" (id INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, name TEXT NOT NULL, document_type TEXT, tag TEXT, note TEXT, delete BOOLEAN NOT NULL);`
                 )
                 .then(() => {
                     return true;
@@ -231,22 +409,17 @@ export default class Workspace {
                             if (resultControllerUpload.message !== "") {
                                 helperSrc.responseBody({ state: "ko", message: resultControllerUpload.message, data: pathFile }, response, 200);
                             } else {
-                                let resultDocument: modelHelperSrc.IactionOperation = { state: "ok", message: "" };
+                                let resultExtract: modelHelperSrc.IactionOperation = { state: "ok", message: "" };
 
                                 const pathItem = `${pathWorkspace}${fileDetail.baseName}/`;
 
                                 if (fileDetail.category === "document" || fileDetail.category === "image") {
                                     this.pathProcessList.push(pathItem);
 
-                                    resultDocument = await this.controllerDocument.execute(
-                                        fileDetail,
-                                        pathItem,
-                                        abortController.signal,
-                                        mcpSessionId
-                                    );
+                                    resultExtract = await this.extract(fileDetail, pathItem, abortController.signal, mcpSessionId);
                                 }
 
-                                if (resultDocument.state !== "ok") {
+                                if (resultExtract.state !== "ok") {
                                     const fileOrFolderDelete = await helperSrc.fileOrFolderDelete(`${pathWorkspace}${fileDetail.baseName}`);
 
                                     if (typeof fileOrFolderDelete !== "boolean") {
@@ -257,9 +430,9 @@ export default class Workspace {
                                     }
 
                                     helperSrc.responseBody(
-                                        { state: "ko", message: resultDocument.message, data: pathFile },
+                                        { state: "ko", message: resultExtract.message, data: pathFile },
                                         response,
-                                        resultDocument.state === "error" ? 500 : 200
+                                        resultExtract.state === "error" ? 500 : 200
                                     );
                                 } else {
                                     const isTableInsert = await this.tableInsert(mcpSessionId, fileDetail.name);
@@ -547,14 +720,20 @@ export default class Workspace {
                             fileOrFolderRename = await helperSrc.fileOrFolderRename(`${pathWorkspace}${pathItem}`, `${pathWorkspace}${pathNew}`);
                         }
 
-                        let ragTableUpdate = "missing";
+                        let graphifyTableUpdate = "missing";
 
                         if (fileDetailOld.baseName) {
-                            ragTableUpdate = await ragProcess.databaseRename(mcpSessionId, `${name}.${fileDetailOld.extension}`, fileDetailOld.name);
+                            graphifyTableUpdate = await graphifyProcess.databaseRename(
+                                mcpSessionId,
+                                `${name}.${fileDetailOld.extension}`,
+                                fileDetailOld.name
+                            );
                         }
 
-                        if (ragTableUpdate === "updated") {
-                            await this.toolRag.htmlGenerate().content({}, { sessionId: mcpSessionId });
+                        if (graphifyTableUpdate === "updated") {
+                            if (this.sessionObject[mcpSessionId]) {
+                                await graphifyProcess.htmlGenerate(mcpSessionId);
+                            }
                         }
 
                         if (typeof fileOrFolderRename !== "boolean") {
@@ -564,8 +743,8 @@ export default class Workspace {
                             );
 
                             helperSrc.responseBody({ state: "ko", message: "Failed to rename." }, response, 500);
-                        } else if (ragTableUpdate === "error") {
-                            helperSrc.writeLog("Workspace.ts - api() - post(/api/workspace-rename) - ragTableUpdate()", "Failed to rename.");
+                        } else if (graphifyTableUpdate === "error") {
+                            helperSrc.writeLog("Workspace.ts - api() - post(/api/workspace-rename) - graphifyTableUpdate()", "Failed to rename.");
 
                             helperSrc.responseBody({ state: "ko", message: "Failed to rename." }, response, 500);
                         } else {
@@ -842,6 +1021,125 @@ export default class Workspace {
                             helperSrc.responseBody({ state: "ok", message: "Info updated successfully." }, response, 200);
                         }
                     }
+                }
+            }
+        );
+
+        this.app.post(
+            "/api/workspace-graphify-start",
+            this.limiter,
+            Ca.authenticationMiddleware,
+            Ca.identityMiddleware("mcp-session-id"),
+            async (request: Request, response: Response) => {
+                const mcpSessionId = request.headers["mcp-session-id"];
+
+                if (typeof mcpSessionId !== "string") {
+                    helperSrc.writeLog("Workspace.ts - api() - post(/api/workspace-graphify-start) - Error", "Missing or invalid header.");
+
+                    helperSrc.responseBody({ state: "ko", message: "Missing or invalid header." }, response, 500);
+                } else {
+                    const pathFileList = await helperSrc.readAllLevelPathFileRecursive(
+                        `${helperSrc.PATH_ROOT}${helperSrc.PATH_FILE}input/${mcpSessionId}/workspace/`
+                    );
+
+                    const documentList: string[] = [];
+
+                    for (const pathFile of pathFileList) {
+                        const fileDetail = await helperSrc.fileDetail(pathFile);
+
+                        if (fileDetail.category === "document") {
+                            documentList.push(pathFile);
+
+                            if (this.sessionObject[mcpSessionId]) {
+                                graphifyProcess.databaseStore(mcpSessionId, pathFile);
+                            }
+                        }
+                    }
+
+                    if (documentList.length === 0) {
+                        helperSrc.responseBody({ state: "ko", message: "No documents found for graphify." }, response, 200);
+                    } else {
+                        helperSrc.responseBody({ state: "ok", message: "", data: documentList }, response, 200);
+                    }
+                }
+            }
+        );
+
+        this.app.post(
+            "/api/workspace-graphify-check",
+            Ca.authenticationMiddleware,
+            Ca.identityMiddleware("mcp-session-id"),
+            async (request: Request, response: Response) => {
+                const mcpSessionId = request.headers["mcp-session-id"];
+                const body = request.body as modelWorkspace.IapiGraphifyCheckBody;
+
+                const pathFile = body.pathFile;
+
+                const pathWorkspace = `${helperSrc.PATH_ROOT}${helperSrc.PATH_FILE}input/${mcpSessionId}/workspace/`;
+
+                if (typeof mcpSessionId !== "string") {
+                    helperSrc.writeLog("Workspace.ts - api() - post(/api/workspace-graphify-check) - Error", "Missing or invalid header.");
+
+                    helperSrc.responseBody({ state: "ko", message: "Missing or invalid header." }, response, 500);
+                } else if (!helperSrc.checkPath(pathWorkspace, pathFile)) {
+                    helperSrc.responseBody({ state: "ko", message: "Invalid path." }, response, 200);
+                } else {
+                    const fileDetail = await helperSrc.fileDetail(pathFile);
+
+                    const pathCurrent = fileDetail.baseName ? `${pathWorkspace}${Path.dirname(pathFile)}/` : `${pathWorkspace}${pathFile}`;
+
+                    helperSrc.findPathFileRecursive(pathCurrent, "*").then((pathFileList) => {
+                        let state = "ongoing";
+                        let message = "";
+
+                        for (let a = 0; a < pathFileList.length; a++) {
+                            const pathFile = pathFileList[a];
+
+                            if (pathFile.endsWith(".graphify_done")) {
+                                state = "success";
+
+                                break;
+                            } else if (pathFile.endsWith(".fail")) {
+                                state = "failed";
+                                message = "Failed to process the document.";
+
+                                break;
+                            }
+                        }
+
+                        helperSrc.responseBody({ state, message }, response, 200);
+                    });
+                }
+            }
+        );
+
+        this.app.get(
+            "/api/workspace-graphify-show",
+            this.limiter,
+            Ca.authenticationMiddleware,
+            Ca.identityMiddleware("mcp-session-id"),
+            (request: Request, response: Response) => {
+                const mcpSessionId = request.headers["mcp-session-id"];
+
+                if (typeof mcpSessionId !== "string") {
+                    helperSrc.writeLog("Workspace.ts - api() - get(/api/workspace-graphify-show) - Error", "Missing or invalid header.");
+
+                    helperSrc.responseBody({ state: "ko", message: "Missing or invalid header." }, response, 500);
+                } else {
+                    const pathFile = `${helperSrc.PATH_ROOT}${helperSrc.PATH_FILE}input/${mcpSessionId}/workspace/graphify.html`;
+
+                    helperSrc.fileReadStream(pathFile).then((resultFileReadStream) => {
+                        if (!Buffer.isBuffer(resultFileReadStream)) {
+                            helperSrc.writeLog(
+                                "Workspace.ts - api() - get(/api/workspace-graphify-show) - fileReadStream()",
+                                resultFileReadStream.toString()
+                            );
+
+                            helperSrc.responseBody({ state: "ko", message: "Failed to read." }, response, 500);
+                        } else {
+                            helperSrc.responseBody({ state: "ok", message: "", data: resultFileReadStream.toString("utf-8") }, response, 200);
+                        }
+                    });
                 }
             }
         );

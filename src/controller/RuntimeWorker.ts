@@ -74,8 +74,8 @@ process.on("message", (data: modelRuntime.IdataWorkerMessage) => {
     } else if (data.tool === "browserChrome") {
         browserChrome
             .execute(data.argumentList[0] as string)
-            .then(() => {
-                resultProcessObject = { id: data.id, result: "ok" };
+            .then((result) => {
+                resultProcessObject = { id: data.id, result: JSON.stringify(result) };
 
                 if (process.send) {
                     process.send(resultProcessObject);

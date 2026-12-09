@@ -16,7 +16,7 @@ const apiCheck = async (formData: FormData): Promise<string> => {
             return data.response.data as string;
         })
         .catch((error: Error) => {
-            helperSrc.writeLog("Antivirus.ts - apiCheck() - catch()", error.message);
+            helperSrc.writeLog("Checker.ts - apiCheck() - catch()", error.message);
 
             return "ko";
         });
@@ -38,7 +38,7 @@ export const execute = async (mcpSessionId: string, fileName: string): Promise<s
         const fileReadStream = await helperSrc.fileReadStream(`${pathDirname}${fileDetail.name}`);
 
         if (!Buffer.isBuffer(fileReadStream)) {
-            helperSrc.writeLog("Antivirus.ts - execute() - fileReadStream()", fileReadStream.toString());
+            helperSrc.writeLog("Checker.ts - execute() - fileReadStream()", fileReadStream.toString());
 
             result = "The file was not found in the workspace, check the name and try again.";
         } else {
@@ -51,7 +51,7 @@ export const execute = async (mcpSessionId: string, fileName: string): Promise<s
             result = await instance.sessionAntivirus.execute(() => apiCheck(formData));
 
             if (result === "ko") {
-                helperSrc.writeLog("Antivirus.ts - execute() - apiCheck()", "Service not available.");
+                helperSrc.writeLog("Checker.ts - execute() - apiCheck()", "Service not available.");
 
                 result = "Service not available.";
             }

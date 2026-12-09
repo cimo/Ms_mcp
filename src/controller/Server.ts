@@ -18,7 +18,6 @@ import ControllerAgent from "./Agent.js";
 import ControllerSetting from "./Setting.js";
 import ControllerTool from "./Tool.js";
 import ControllerWorkspace from "./Workspace.js";
-import ControllerRag from "./Rag.js";
 import ControllerSkill from "./Skill.js";
 import ControllerXvfb from "./Xvfb.js";
 
@@ -36,22 +35,14 @@ export default class Server {
     private controllerWorkspace: ControllerWorkspace;
 
     // Method
-    private loginRpc = async (mcpSessionId: string, cookieToken: string, response: Response): Promise<void> => {
-        const loginRpc = await this.controllerTool.loginRpc(mcpSessionId, cookieToken);
+    private loginComplete = async (mcpSessionId: string, response: Response): Promise<void> => {
+        await this.controllerXvfb.start(mcpSessionId);
 
-        if (loginRpc === "ko") {
-            helperSrc.writeLog("Server.ts - api() - post(/login) - Error", "Failed to login.");
+        await this.controllerSetting.tableCreate(mcpSessionId);
+        await this.controllerAgent.tableCreate(mcpSessionId);
+        await this.controllerWorkspace.tableCreate(mcpSessionId);
 
-            helperSrc.responseBody({ state: "ko", message: "Failed to login." }, response, 500);
-        } else {
-            await this.controllerXvfb.start(mcpSessionId);
-
-            await this.controllerSetting.tableCreate(mcpSessionId);
-            await this.controllerAgent.tableCreate(mcpSessionId);
-            await this.controllerWorkspace.tableCreate(mcpSessionId);
-
-            helperSrc.responseBody({ state: "ok", message: "", data: mcpSessionId }, response, 200);
-        }
+        helperSrc.responseBody({ state: "ok", message: "", data: mcpSessionId }, response, 200);
     };
 
     constructor() {
@@ -138,7 +129,7 @@ export default class Server {
             controllerUser.api();
             await controllerUser.tableCreate();
 
-            const controllerMicrosoft = new ControllerMicrosoft(this.app, this.limiter, controllerUser, this.loginRpc);
+            const controllerMicrosoft = new ControllerMicrosoft(this.app, this.limiter, controllerUser, this.loginComplete);
             controllerMicrosoft.api();
 
             this.controllerSetting = new ControllerSetting(this.app, this.limiter);
@@ -147,15 +138,11 @@ export default class Server {
             this.controllerAgent = new ControllerAgent(this.app, this.limiter);
             this.controllerAgent.api();
 
-            this.controllerTool = new ControllerTool(this.app, this.limiter, this.sessionObject);
-            this.controllerTool.api();
+            this.controllerTool = new ControllerTool(this.app, this.sessionObject);
             this.controllerTool.rpc();
 
             this.controllerWorkspace = new ControllerWorkspace(this.app, this.limiter, this.sessionObject);
             this.controllerWorkspace.api();
-
-            const controllerRag = new ControllerRag(this.app, this.limiter, this.sessionObject);
-            controllerRag.api();
 
             const controllerSkill = new ControllerSkill(this.app, this.limiter);
             controllerSkill.api();
@@ -207,9 +194,9 @@ export default class Server {
 
                         return;
                     } else if (loginSession.mcpSessionId && loginSession.mcpSessionId !== "") {
-                        const cookieToken = Ca.writeCookie(loginSession.mcpSessionId, response);
+                        Ca.writeCookie(loginSession.mcpSessionId, response);
 
-                        await this.loginRpc(loginSession.mcpSessionId, cookieToken, response);
+                        await this.loginComplete(loginSession.mcpSessionId, response);
                     } else if (loginSession.adUrl && loginSession.adUrl !== "") {
                         Ca.writeCookie("", response);
 

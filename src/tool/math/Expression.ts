@@ -221,6 +221,11 @@ const evaluate = (rpnList: model.Ttoken[]): number => {
 export const execute = (input: string): string => {
     const tokenList = tokenize(input);
     const rpnList = toRpn(tokenList);
+    const result = evaluate(rpnList);
 
-    return evaluate(rpnList).toString();
+    if (!Number.isFinite(result)) {
+        return "The result is not a finite number.";
+    }
+
+    return result.toString();
 };

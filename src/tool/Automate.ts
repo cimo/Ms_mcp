@@ -32,9 +32,13 @@ export default class Automate {
 
         const config = {
             description: ["Take display screenshot and return the image in base64."].join("\n"),
-            example: [].join("\n"),
-            inputInstruction: [].join("\n"),
-            inputSchema: this.inputSchemaScrreenshot
+            inputSchema: this.inputSchemaScrreenshot,
+            _meta: {
+                icon: "",
+                example: [].join("\n"),
+                inputInstruction: [].join("\n"),
+                argumentObject: {}
+            }
         };
 
         const content = async (_: z.infer<typeof this.inputSchemaScrreenshot>, extra: { sessionId?: string }) => {
@@ -67,9 +71,13 @@ export default class Automate {
 
         const config = {
             description: ["Move mouse cursor to specific coordinates."].join("\n"),
-            example: [].join("\n"),
-            inputInstruction: [].join("\n"),
-            inputSchema: this.inputSchemaMouseMove
+            inputSchema: this.inputSchemaMouseMove,
+            _meta: {
+                icon: "",
+                example: [].join("\n"),
+                inputInstruction: [].join("\n"),
+                argumentObject: {}
+            }
         };
 
         const content = async (argument: z.infer<typeof this.inputSchemaMouseMove>, extra: { sessionId?: string }) => {
@@ -106,9 +114,13 @@ export default class Automate {
 
         const config = {
             description: ["Click the specific mouse button."].join("\n"),
-            example: [].join("\n"),
-            inputInstruction: [].join("\n"),
-            inputSchema: this.inputSchemaMouseClick
+            inputSchema: this.inputSchemaMouseClick,
+            _meta: {
+                icon: "",
+                example: [].join("\n"),
+                inputInstruction: [].join("\n"),
+                argumentObject: {}
+            }
         };
 
         const content = async (argument: z.infer<typeof this.inputSchemaMouseClick>, extra: { sessionId?: string }) => {

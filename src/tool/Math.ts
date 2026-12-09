@@ -29,20 +29,33 @@ export default class Math {
 
         const config = {
             description: ["Evaluate a math expression."].join("\n"),
-            example: ["- Calculate this: 1 + 2 * 3"].join("\n"),
-            inputInstruction: [
-                "You can receive ONLY 1 instruction (is impossible have more instructions on the same time) from the user prompt:",
-                "Number 1 is used for evaluating a math expression.",
-                `1. From the user prompt, you MUST need to extract and build the json schema using ONLY the following parameters -> Parameter 1 - expression: ${this.inputSchema.shape.expression.description}`
-            ].join("\n"),
-            inputSchema: this.inputSchema
+            inputSchema: this.inputSchema,
+            _meta: {
+                icon: "math.svg",
+                example: ["- Calculate this: 1 + 2 * 3"].join("\n"),
+                inputInstruction: [
+                    "You can receive ONLY 1 instruction (is impossible have more instructions on the same time) from the user prompt:",
+                    "Number 1 is used for evaluating a math expression.",
+                    `1. From the user prompt, you MUST need to extract and build the json schema using ONLY the following parameters -> Parameter 1 - expression: ${this.inputSchema.shape.expression.description}`
+                ].join("\n"),
+                argumentObject: this.inputSchema.parse({})
+            }
         };
 
         const content = async (argument: z.infer<typeof this.inputSchema>, extra: { sessionId?: string }) => {
             let result = "";
 
             if (extra.sessionId && this.sessionObject[extra.sessionId]) {
-                const resultExecute = mathExpression.execute(helperSrc.zodText(argument.expression));
+                let resultExecute = "";
+
+                const expression = helperSrc.zodText(argument.expression);
+
+                if (expression.trim() === "") {
+                    resultExecute = "The expression is missing.";
+                } else {
+                    resultExecute = mathExpression.execute(expression);
+                }
+
                 result = JSON.stringify({ name, result: resultExecute });
             }
 

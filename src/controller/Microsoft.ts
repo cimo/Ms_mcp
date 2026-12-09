@@ -30,7 +30,7 @@ export default class Microsoft {
     private app: Express.Express;
     private limiter: RateLimitRequestHandler;
     private controllerUser: ControllerUser;
-    private loginRpc: (mcpSessionId: string, cookieToken: string, response: Response) => Promise<void>;
+    private loginComplete: (mcpSessionId: string, response: Response) => Promise<void>;
 
     private userObject: Record<string, modelMicrosoft.Iuser>;
     private claimsJsonObject: string;
@@ -54,12 +54,12 @@ export default class Microsoft {
         app: Express.Express,
         limiter: RateLimitRequestHandler,
         controllerUser: ControllerUser,
-        loginRpc: (mcpSessionId: string, cookieToken: string, response: Response) => Promise<void>
+        loginComplete: (mcpSessionId: string, response: Response) => Promise<void>
     ) {
         this.app = app;
         this.limiter = limiter;
         this.controllerUser = controllerUser;
-        this.loginRpc = loginRpc;
+        this.loginComplete = loginComplete;
 
         this.userObject = {};
 
@@ -240,9 +240,9 @@ export default class Microsoft {
                 } else {
                     const mcpSessionId = this.userObject[mcpBearerToken].mcpSessionId;
 
-                    const cookieToken = Ca.writeIdentity(request, mcpSessionId);
+                    Ca.writeIdentity(request, mcpSessionId);
 
-                    await this.loginRpc(mcpSessionId, cookieToken, response);
+                    await this.loginComplete(mcpSessionId, response);
                 }
             }
         });

@@ -19,7 +19,7 @@ export default class Browser {
             url: z
                 .union([z.string(), z.number(), z.array(z.string()), z.null()])
                 .default("")
-                .describe("URL to open in the browser.")
+                .describe("Is the url of the page that the user is asking to open.")
         });
     }
 
@@ -27,22 +27,37 @@ export default class Browser {
         const name = "browser_chrome";
 
         const config = {
-            description: ["Open the browser chrome application."].join("\n"),
-            example: [].join("\n"),
-            inputInstruction: [].join("\n"),
-            inputSchema: this.inputSchemaChrome
+            description: ["Open a page in the browser chrome and return the screenshot."].join("\n"),
+            inputSchema: this.inputSchemaChrome,
+            _meta: {
+                icon: "browser.svg",
+                example: ["- Open the page 'https://www.wikipedia.org'."].join("\n"),
+                inputInstruction: [
+                    "You can receive ONLY 1 instruction (is impossible have more instructions on the same time) from the user prompt:",
+                    "Number 1 is used for opening a page in the browser and taking the screenshot.",
+                    `1. From the user prompt, you MUST need to extract and build the json schema using ONLY the following parameters -> Parameter 1 - url: ${this.inputSchemaChrome.shape.url.description}`
+                ].join("\n"),
+                argumentObject: this.inputSchemaChrome.parse({})
+            }
         };
 
         const content = async (argument: z.infer<typeof this.inputSchemaChrome>, extra: { sessionId?: string }) => {
             let result = "";
 
             if (extra.sessionId && this.sessionObject[extra.sessionId]) {
+                let resultRuntime: modelTool.IbrowserChrome = { image: "", message: "Service not available." };
+
+                const url = helperSrc.zodText(argument.url);
+
                 const runtime = this.sessionObject[extra.sessionId].runtime;
 
-                if (runtime) {
-                    const resultRuntime = await runtime.browserChrome(extra.sessionId, helperSrc.zodText(argument.url));
-                    result = JSON.stringify({ name, result: resultRuntime });
+                if (!url) {
+                    resultRuntime = { image: "", message: "The url is missing." };
+                } else if (runtime) {
+                    resultRuntime = await runtime.browserChrome(url, extra.sessionId);
                 }
+
+                result = JSON.stringify({ name, result: resultRuntime });
             }
 
             return {

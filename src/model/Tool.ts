@@ -7,36 +7,17 @@ export interface IapiRpcBody {
     params?: Record<string, unknown>;
 }
 
-export interface IapiToolCallBody extends Record<string, unknown> {
-    jsonrpc: string;
-    id: number;
-    method: string;
-    params: {
-        protocolVersion: string;
-        capabilities: Record<string, unknown>;
-        clientInfo: {
-            name: string;
-            version: string;
-        };
-        name: string;
-        arguments: Record<string, string>;
-    };
-}
-
-export interface IapiTaskCallBody {
-    list: {
-        name: string;
-        argumentObject: Record<string, unknown>;
-    }[];
-}
-
 export interface Irpc<TSchema extends z.ZodTypeAny> {
     name: string;
     config: {
         description: string;
-        example: string;
-        inputInstruction: string;
         inputSchema: TSchema;
+        _meta: {
+            icon: string;
+            example: string;
+            inputInstruction: string;
+            argumentObject: Record<string, unknown>;
+        };
     };
     content: (
         argument: z.infer<TSchema>,
@@ -46,20 +27,49 @@ export interface Irpc<TSchema extends z.ZodTypeAny> {
     }>;
 }
 
-export interface Itool {
-    name: string;
-    argumentObject: Record<string, unknown>;
-    icon: string;
-    description: string;
-    example: string;
-    inputInstruction: string;
+export interface IbrowserChrome {
+    image: string;
+    message: string;
 }
 
-export interface Itask {
-    name: string;
-    argumentObject: Record<string, unknown>;
-    icon: string;
-    description: string;
-    example: string;
-    inputInstruction: string;
+export interface IbrowserChromeCommand {
+    id: number;
+    method: string;
+    params: Record<string, unknown>;
+    sessionId?: string;
+}
+
+export interface IbrowserChromeCommandResult {
+    targetId: string;
+    sessionId: string;
+    frameTree: {
+        frame: {
+            id: string;
+        };
+    };
+    errorText: string;
+    data: string;
+}
+
+export interface IbrowserChromeCommandPending {
+    resolve: (result: IbrowserChromeCommandResult) => void;
+    reject: (error: Error) => void;
+}
+
+export interface IbrowserChromeMessage {
+    id?: number;
+    result?: IbrowserChromeCommandResult;
+    error?: {
+        message: string;
+    };
+    method?: string;
+    sessionId?: string;
+    params?: {
+        requestId: string;
+        request: {
+            url: string;
+        };
+        frameId: string;
+        resourceType: string;
+    };
 }

@@ -36,6 +36,10 @@ export interface IapiInfoUpdateBody {
     note: string;
 }
 
+export interface IapiGraphifyCheckBody {
+    pathFile: string;
+}
+
 export interface Idata {
     id: number;
     name: string;

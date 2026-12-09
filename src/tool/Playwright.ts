@@ -43,21 +43,25 @@ export default class Playwright {
 
         const config = {
             description: ["Automate web test."].join("\n"),
-            example: [
-                "- Show the available test.",
-                "- Execute this test: 'Test.spec.ts' with this browser: 'desktop_chrome'.",
-                "- Show the video about: 'Test'."
-            ].join("\n"),
-            inputInstruction: [
-                "You can receive ONLY 3 instructions (is impossible have more instructions on the same time) from the user prompt:",
-                "Number 1 is used for return the test list.",
-                "Number 2 is used for execute the test.",
-                "Number 3 is used for return the video list.",
-                `1. From the user prompt, you MUST need to extract and build the json schema using ONLY the following parameters -> Parameter 1 - action: ${this.inputSchema.shape.action.description}`,
-                `2. From the user prompt, you MUST need to extract and build the json schema using ONLY the following parameters -> Parameter 1 - action: ${this.inputSchema.shape.action.description}, Parameter 2 - file: ${this.inputSchema.shape.file.description}, Parameter 3 - browser: ${this.inputSchema.shape.browser.description}`,
-                `3. From the user prompt, you MUST need to extract and build the json schema using ONLY the following parameters -> Parameter 1 - action: ${this.inputSchema.shape.action.description}, Parameter 2 - video: ${this.inputSchema.shape.video.description}`
-            ].join("\n"),
-            inputSchema: this.inputSchema
+            inputSchema: this.inputSchema,
+            _meta: {
+                icon: "playwright.svg",
+                example: [
+                    "- Show the available test.",
+                    "- Execute this test: 'Test.spec.ts' with this browser: 'desktop_chrome'.",
+                    "- Show the video about: 'Test'."
+                ].join("\n"),
+                inputInstruction: [
+                    "You can receive ONLY 3 instructions (is impossible have more instructions on the same time) from the user prompt:",
+                    "Number 1 is used for return the test list.",
+                    "Number 2 is used for execute the test.",
+                    "Number 3 is used for return the video list.",
+                    `1. From the user prompt, you MUST need to extract and build the json schema using ONLY the following parameters -> Parameter 1 - action: ${this.inputSchema.shape.action.description}`,
+                    `2. From the user prompt, you MUST need to extract and build the json schema using ONLY the following parameters -> Parameter 1 - action: ${this.inputSchema.shape.action.description}, Parameter 2 - file: ${this.inputSchema.shape.file.description}, Parameter 3 - browser: ${this.inputSchema.shape.browser.description}`,
+                    `3. From the user prompt, you MUST need to extract and build the json schema using ONLY the following parameters -> Parameter 1 - action: ${this.inputSchema.shape.action.description}, Parameter 2 - video: ${this.inputSchema.shape.video.description}`
+                ].join("\n"),
+                argumentObject: this.inputSchema.parse({})
+            }
         };
 
         const content = async (argument: z.infer<typeof this.inputSchema>, extra: { sessionId?: string }) => {

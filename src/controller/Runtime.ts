@@ -3,6 +3,7 @@ import { ChildProcess } from "child_process";
 // Source
 import * as helperSrc from "../HelperSrc.js";
 import * as modelRuntime from "../model/Runtime.js";
+import * as modelTool from "../model/Tool.js";
 
 export default class Runtime {
     private runtimeWorker: ChildProcess;
@@ -71,15 +72,19 @@ export default class Runtime {
         });
     }
 
-    async browserChrome(mcpSessionId: string, url: string): Promise<string> {
-        if (typeof url !== "string" || (url !== "" && !/^https?:\/\/\S+$/i.test(url))) {
-            return "Invalid url.";
+    async browserChrome(url: string, mcpSessionId: string): Promise<modelTool.IbrowserChrome> {
+        if (typeof url !== "string" || !/^https?:\/\/\S+$/i.test(url)) {
+            return { image: "", message: "Invalid url." };
         }
 
-        return this.callRuntimeWorker(mcpSessionId, "browserChrome", [url]).catch((error: Error) => {
-            helperSrc.writeLog("Runtime.ts - browserChrome() - callRuntimeWorker() - catch()", error.message);
+        return this.callRuntimeWorker(mcpSessionId, "browserChrome", [url])
+            .then((result) => {
+                return JSON.parse(result) as modelTool.IbrowserChrome;
+            })
+            .catch((error: Error) => {
+                helperSrc.writeLog("Runtime.ts - browserChrome() - callRuntimeWorker() - catch()", error.message);
 
-            return "ko";
-        });
+                return { image: "", message: "Service not available." };
+            });
     }
 }
