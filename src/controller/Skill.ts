@@ -74,7 +74,9 @@ export default class Skill {
                                         200
                                     );
                                 } else {
-                                    Fs.readFile(`${pathSkill}${fileDetail.baseName}/${fileDetail.name}`, (errorReadFile, buffer) => {
+                                    const pathFile = helperSrc.checkPathResolve(`${pathSkill}${fileDetail.baseName}/${fileDetail.name}`);
+
+                                    Fs.readFile(pathFile, (errorReadFile, buffer) => {
                                         if (errorReadFile) {
                                             helperSrc.writeLog("Skill.ts - api() - post(/api/skill-upload) - readFile()", errorReadFile.message);
 
@@ -173,7 +175,7 @@ export default class Skill {
                                                     }
 
                                                     const entry = entryList[a];
-                                                    const pathEntry = `${pathSkill}${fileDetail.baseName}/${entry}`;
+                                                    const pathEntry = helperSrc.checkPathResolve(`${pathSkill}${fileDetail.baseName}/${entry}`);
 
                                                     if (entry.endsWith("/")) {
                                                         Fs.mkdir(pathEntry, { recursive: true }, () => next(a + 1));

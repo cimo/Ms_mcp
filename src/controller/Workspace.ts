@@ -372,7 +372,7 @@ export default class Workspace {
                 const mcpSessionId = request.headers["mcp-session-id"];
                 const fileNameEncode = request.headers["filenameencode"];
                 const folderJoinHeader = request.headers["folderjoin"];
-                const folderJoin = typeof folderJoinHeader === "string" ? folderJoinHeader.replace(/\/+$/, "") : folderJoinHeader;
+                const folderJoin = typeof folderJoinHeader === "string" ? helperSrc.trailingSlashDelete(folderJoinHeader) : folderJoinHeader;
 
                 let pathWorkspace = `${helperSrc.PATH_ROOT}${helperSrc.PATH_FILE}input/${mcpSessionId}/workspace/`;
 
@@ -471,7 +471,7 @@ export default class Workspace {
                 const mcpSessionId = request.headers["mcp-session-id"];
                 const body = request.body as modelWorkspace.IapiBody;
 
-                const folderJoin = body.folderJoin ? body.folderJoin.replace(/\/+$/, "") : body.folderJoin;
+                const folderJoin = body.folderJoin ? helperSrc.trailingSlashDelete(body.folderJoin) : body.folderJoin;
 
                 const pathWorkspace = `${helperSrc.PATH_ROOT}${helperSrc.PATH_FILE}input/${mcpSessionId}/workspace/`;
 
@@ -786,7 +786,7 @@ export default class Workspace {
                 const body = request.body as modelWorkspace.IapiFolderCreateBody;
 
                 const folderName = body.folderName;
-                const folderJoin = body.folderJoin ? body.folderJoin.replace(/\/+$/, "") : body.folderJoin;
+                const folderJoin = body.folderJoin ? helperSrc.trailingSlashDelete(body.folderJoin) : body.folderJoin;
 
                 let pathWorkspace = `${helperSrc.PATH_ROOT}${helperSrc.PATH_FILE}input/${mcpSessionId}/workspace/`;
 
@@ -818,7 +818,7 @@ export default class Workspace {
                     if (errorMessageList.length > 0) {
                         helperSrc.responseBody({ state: "ko", message: errorMessageList }, response, 200);
                     } else {
-                        Fs.mkdir(pathTarget, { recursive: false }, (error) => {
+                        Fs.mkdir(helperSrc.checkPathResolve(pathTarget), { recursive: false }, (error) => {
                             if (error) {
                                 helperSrc.writeLog("Workspace.ts - api() - post(/api/workspace-folder-create) - Fs.mkdir()", error.toString());
 
@@ -844,7 +844,7 @@ export default class Workspace {
                 const body = request.body as modelWorkspace.IapiFolderMoveBody;
 
                 const pathList = body.pathList;
-                const folderJoinNormalize = body.folderJoin ? body.folderJoin.replace(/\/+$/, "") : "";
+                const folderJoinNormalize = body.folderJoin ? helperSrc.trailingSlashDelete(body.folderJoin) : "";
                 const folderJoin = folderJoinNormalize ? `${folderJoinNormalize}/` : "";
 
                 const pathWorkspace = `${helperSrc.PATH_ROOT}${helperSrc.PATH_FILE}input/${mcpSessionId}/workspace/`;
@@ -881,7 +881,7 @@ export default class Workspace {
                     for (const path of pathListSlice) {
                         const itemDetail = await helperSrc.fileDetail(path);
 
-                        const pathNormalize = Path.normalize(path.replace(/\/+$/, ""));
+                        const pathNormalize = Path.normalize(helperSrc.trailingSlashDelete(path));
 
                         const parentFolder = Path.dirname(itemDetail.baseName ? Path.dirname(pathNormalize) : pathNormalize);
 
