@@ -33,6 +33,7 @@ export default class Server {
     private controllerSetting: ControllerSetting;
     private controllerAgent: ControllerAgent;
     private controllerWorkspace: ControllerWorkspace;
+    private messageHeaderInvalid: string;
 
     // Method
     private loginComplete = async (mcpSessionId: string, response: Response): Promise<void> => {
@@ -72,6 +73,7 @@ export default class Server {
         this.controllerSetting = {} as ControllerSetting;
         this.controllerAgent = {} as ControllerAgent;
         this.controllerWorkspace = {} as ControllerWorkspace;
+        this.messageHeaderInvalid = "Missing or invalid header.";
     }
 
     createSetting = (): void => {
@@ -171,7 +173,7 @@ export default class Server {
                 if (typeof mcpBearerToken !== "string") {
                     helperSrc.writeLog("Server.ts - api() - post(/api/login) - Error", "Missing or invalid header.");
 
-                    helperSrc.responseBody({ state: "ko", message: "Missing or invalid header." }, response, 500);
+                    helperSrc.responseBody({ state: "ko", message: this.messageHeaderInvalid }, response, 500);
                 } else {
                     let loginSession = {} as modelServer.IdataLoginSession;
 
@@ -226,7 +228,7 @@ export default class Server {
                     if (typeof mcpSessionId !== "string" || typeof mcpBearerToken !== "string") {
                         helperSrc.writeLog("Server.ts - api() - get(/logout) - Error", "Missing or invalid header.");
 
-                        helperSrc.responseBody({ state: "ko", message: "Missing or invalid header." }, response, 500);
+                        helperSrc.responseBody({ state: "ko", message: this.messageHeaderInvalid }, response, 500);
                     } else {
                         controllerMicrosoft.logout(mcpBearerToken);
 

@@ -7,6 +7,36 @@ import * as modelHelperSrc from "../../model/HelperSrc.js";
 
 // Method
 const messageNotAvailable = "Service not available.";
+const messageJobNotFound = "Job not found.";
+const codeNotSentList = [
+    "ECONNREFUSED",
+    "ENOTFOUND",
+    "EAI_AGAIN",
+    "EHOSTUNREACH",
+    "ENETUNREACH",
+    "UND_ERR_CONNECT_TIMEOUT",
+    "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
+];
+
+const stateStart = (error: Error): string => {
+    let result = "unknown";
+
+    if (typeof error.cause === "number") {
+        result = "refused";
+    } else if (error.cause instanceof Error) {
+        const code = (error.cause as NodeJS.ErrnoException).code;
+
+        if (code && (codeNotSentList.includes(code) || code.includes("CERT"))) {
+            result = "refused";
+        }
+    }
+
+    return result;
+};
+
+const stateCheck = (error: Error): string => {
+    return error.cause === 500 ? "error" : "unknown";
+};
 
 const apiStore = async (formData: FormData): Promise<modelHelperSrc.IactionOperation> => {
     return instance.sessionFileGraphify.api
@@ -19,7 +49,7 @@ const apiStore = async (formData: FormData): Promise<modelHelperSrc.IactionOpera
         .catch((error: Error) => {
             helperSrc.writeLog("Process.ts - apiStore() - catch()", error.message);
 
-            return { state: "error", message: messageNotAvailable };
+            return { state: stateStart(error), message: messageNotAvailable };
         });
 };
 
@@ -42,20 +72,8 @@ const apiStoreCheck = async (uniqueId: string): Promise<modelHelperSrc.IactionOp
         .catch((error: Error) => {
             helperSrc.writeLog("Process.ts - apiStoreCheck() - catch()", error.message);
 
-            return { state: "error", message: messageNotAvailable };
+            return { state: stateCheck(error), message: messageNotAvailable };
         });
-};
-
-const apiStoreResult = async (uniqueId: string): Promise<modelHelperSrc.IactionOperation> => {
-    let resultStoreCheck = await apiStoreCheck(uniqueId);
-
-    while (resultStoreCheck.state === "queued" || resultStoreCheck.state === "running") {
-        await new Promise((resolve) => setTimeout(resolve, 3 * 1000));
-
-        resultStoreCheck = await apiStoreCheck(uniqueId);
-    }
-
-    return resultStoreCheck;
 };
 
 const apiSearch = async (mcpSessionId: string, prompt: string, entityList: string[], rowList: number[]): Promise<modelHelperSrc.IactionOperation> => {
@@ -100,7 +118,7 @@ const apiDelete = async (mcpSessionId: string, fileName: string): Promise<modelH
         .catch((error: Error) => {
             helperSrc.writeLog("Process.ts - apiDelete() - catch()", error.message);
 
-            return { state: "error", message: messageNotAvailable };
+            return { state: stateStart(error), message: messageNotAvailable };
         });
 };
 
@@ -123,7 +141,30 @@ const apiRename = async (mcpSessionId: string, fileNameNew: string, fileName: st
         .catch((error: Error) => {
             helperSrc.writeLog("Process.ts - apiRename() - catch()", error.message);
 
-            return { state: "error", message: messageNotAvailable };
+            return { state: stateStart(error), message: messageNotAvailable };
+        });
+};
+
+const apiRenameCheck = async (uniqueId: string): Promise<modelHelperSrc.IactionOperation> => {
+    return instance.sessionFileGraphify.api
+        .post<modelHelperSrc.IapiResponse>(
+            "/api/rename-check",
+            {
+                headers: {
+                    "Content-Type": "application/json"
+                }
+            },
+            { uniqueId }
+        )
+        .then((resultApi) => {
+            const data = resultApi.data;
+
+            return data.response;
+        })
+        .catch((error: Error) => {
+            helperSrc.writeLog("Process.ts - apiRenameCheck() - catch()", error.message);
+
+            return { state: stateCheck(error), message: messageNotAvailable };
         });
 };
 
@@ -148,6 +189,50 @@ const apiHtmlGenerate = async (mcpSessionId: string): Promise<modelHelperSrc.Iac
 
             return { state: "error", message: messageNotAvailable };
         });
+};
+
+const jobResult = async (
+    apiStart: () => Promise<modelHelperSrc.IactionOperation>,
+    isStartRepeat: boolean,
+    apiCheck: (uniqueId: string) => Promise<modelHelperSrc.IactionOperation>
+): Promise<modelHelperSrc.IactionOperation> => {
+    let uniqueId = "";
+
+    let result = await instance.sessionFileGraphify.execute(apiStart);
+
+    let isRunning = result.state === "ok" || (result.state === "unknown" && isStartRepeat);
+
+    while (isRunning) {
+        if (uniqueId === "" && result.state === "ok") {
+            uniqueId = result.data as string;
+        } else {
+            await new Promise((resolve) => setTimeout(resolve, 3 * 1000));
+        }
+
+        if (uniqueId === "") {
+            result = await instance.sessionFileGraphify.execute(apiStart);
+
+            isRunning = result.state === "ok" || result.state === "unknown" || result.state === "refused";
+        } else {
+            result = await instance.sessionFileGraphify.execute(() => apiCheck(uniqueId));
+
+            isRunning = result.state === "queued" || result.state === "running" || result.state === "unknown";
+
+            if (result.state === "ko" && result.message === messageJobNotFound) {
+                uniqueId = "";
+
+                isRunning = isStartRepeat;
+            }
+        }
+    }
+
+    return result;
+};
+
+const markWrite = async (pathCurrent: string, name: string): Promise<void> => {
+    await helperSrc.fileOrFolderDelete(`${pathCurrent}${name === ".fail" ? ".graphify_done" : ".fail"}`);
+
+    await helperSrc.fileWriteStream(`${pathCurrent}${name}`, Buffer.from(""));
 };
 
 export const htmlGenerate = async (mcpSessionId: string): Promise<string> => {
@@ -178,12 +263,14 @@ export const databaseStore = async (mcpSessionId: string, fileName: string): Pro
 
     const pathCurrent = `${helperSrc.PATH_ROOT}${helperSrc.PATH_FILE}input/${mcpSessionId}/workspace/${Path.dirname(fileName)}/`;
 
+    await helperSrc.fileOrFolderDelete(`${pathCurrent}.fail`);
+
     const fileReadStream = await helperSrc.fileReadStream(`${pathCurrent}result.md`);
 
     if (!Buffer.isBuffer(fileReadStream)) {
         helperSrc.writeLog("Process.ts - databaseStore() - fileReadStream()", fileReadStream.toString());
 
-        await helperSrc.fileWriteStream(`${pathCurrent}.fail`, Buffer.from(""));
+        await markWrite(pathCurrent, ".fail");
 
         return "ko";
     }
@@ -193,18 +280,14 @@ export const databaseStore = async (mcpSessionId: string, fileName: string): Pro
     formData.append("owner", mcpSessionId);
     formData.append("fileName", fileName);
 
-    let resultStore = await instance.sessionFileGraphify.execute(() => apiStore(formData));
+    const resultStore = await jobResult(() => apiStore(formData), false, apiStoreCheck);
 
     if (resultStore.state === "ok") {
-        resultStore = await apiStoreResult(resultStore.data as string);
-    }
-
-    if (resultStore.state === "ok") {
-        await helperSrc.fileWriteStream(`${pathCurrent}.graphify_done`, Buffer.from(""));
+        await markWrite(pathCurrent, ".graphify_done");
 
         await htmlGenerate(mcpSessionId);
-    } else if (resultStore.state === "ko") {
-        await helperSrc.fileWriteStream(`${pathCurrent}.fail`, Buffer.from(""));
+    } else if (resultStore.state !== "refused" || !(await helperSrc.fileOrFolderExists(`${pathCurrent}.graphify_done`))) {
+        await markWrite(pathCurrent, ".fail");
     }
 
     if (resultStore.state !== "ok" && resultStore.state !== "ko") {
@@ -238,7 +321,7 @@ export const databaseDelete = async (mcpSessionId: string, fileName: string): Pr
     if (resultDelete.state !== "ok") {
         helperSrc.writeLog("Process.ts - databaseDelete() - apiDelete()", "Service not available.");
 
-        return messageNotAvailable;
+        return resultDelete.state;
     }
 
     if (resultDelete.data === "ok") {
@@ -249,13 +332,13 @@ export const databaseDelete = async (mcpSessionId: string, fileName: string): Pr
 };
 
 export const databaseRename = async (mcpSessionId: string, fileNameNew: string, fileName: string): Promise<string> => {
-    const resultRename = await instance.sessionFileGraphify.execute(() => apiRename(mcpSessionId, fileNameNew, fileName));
+    const resultRename = await jobResult(() => apiRename(mcpSessionId, fileNameNew, fileName), true, apiRenameCheck);
 
-    if (resultRename.state !== "ok") {
-        helperSrc.writeLog("Process.ts - databaseRename() - apiRename()", "Service not available.");
+    if (resultRename.state !== "updated" && resultRename.state !== "missing") {
+        helperSrc.writeLog("Process.ts - databaseRename() - apiRename()", resultRename.message.toString());
 
-        return "error";
+        return resultRename.state === "ko" ? "ko" : "error";
     }
 
-    return resultRename.data as string;
+    return resultRename.state;
 };

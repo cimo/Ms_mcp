@@ -8,6 +8,7 @@ import * as modelUpload from "../model/Upload.js";
 
 export default class Upload {
     // Variable
+    private messageFileSizeLimit: string;
 
     // Method
     private checkRequest = async (formDataList: CfdpModel.Iinput[]): Promise<string> => {
@@ -28,7 +29,7 @@ export default class Upload {
                 } else if (!helperSrc.fileCheckMimeType(fileDetail.mimeType)) {
                     result += "Mime type are not allowed.";
                 } else if (!helperSrc.fileCheckSize(formData.buffer.length)) {
-                    result += "File size exceeds limit.";
+                    result += this.messageFileSizeLimit;
                 }
             }
         }
@@ -40,7 +41,9 @@ export default class Upload {
         return result;
     };
 
-    constructor() {}
+    constructor() {
+        this.messageFileSizeLimit = "File size exceeds limit.";
+    }
 
     execute = (request: Request, isFileExists: boolean, isDecode: boolean, pathValue: string): Promise<modelUpload.Iresult> => {
         return new Promise((resolve, reject) => {
@@ -66,7 +69,7 @@ export default class Upload {
 
             request.on("end", async () => {
                 if (isBodySizeExceeded) {
-                    resolve({ formDataList: [], message: "File size exceeds limit." });
+                    resolve({ formDataList: [], message: this.messageFileSizeLimit });
 
                     return;
                 }

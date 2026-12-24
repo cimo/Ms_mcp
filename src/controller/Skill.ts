@@ -14,6 +14,9 @@ export default class Skill {
     private app: Express.Express;
     private limiter: RateLimitRequestHandler;
     private controllerUpload: ControllerUpload;
+    private messageHeaderInvalid: string;
+    private messageUploadFailed: string;
+    private messagePathInvalid: string;
 
     // Method
     private checkField = (name: string): string[] => {
@@ -30,6 +33,9 @@ export default class Skill {
         this.app = app;
         this.limiter = limiter;
         this.controllerUpload = new ControllerUpload();
+        this.messageHeaderInvalid = "Missing or invalid header.";
+        this.messageUploadFailed = "Failed to upload.";
+        this.messagePathInvalid = "Invalid path.";
     }
 
     api = (): void => {
@@ -51,7 +57,7 @@ export default class Skill {
                 if (typeof mcpSessionId !== "string") {
                     helperSrc.writeLog("Skill.ts - api() - post(/api/skill-upload) - Error", "Missing or invalid header.");
 
-                    helperSrc.responseBody({ state: "ko", message: "Missing or invalid header.", data: fileDetail.name }, response, 500);
+                    helperSrc.responseBody({ state: "ko", message: this.messageHeaderInvalid, data: fileDetail.name }, response, 500);
                 } else if (fileNameDecode === "") {
                     helperSrc.responseBody({ state: "ko", message: "Invalid file name.", data: fileDetail.name }, response, 200);
                 } else {
@@ -81,7 +87,7 @@ export default class Skill {
                                             helperSrc.writeLog("Skill.ts - api() - post(/api/skill-upload) - readFile()", errorReadFile.message);
 
                                             helperSrc.responseBody(
-                                                { state: "ko", message: "Failed to upload.", data: fileDetail.name },
+                                                { state: "ko", message: this.messageUploadFailed, data: fileDetail.name },
                                                 response,
                                                 500
                                             );
@@ -107,7 +113,7 @@ export default class Skill {
                                                 helperSrc.writeLog("Skill.ts - api() - post(/api/skill-upload) - unzip()", error.message);
 
                                                 helperSrc.responseBody(
-                                                    { state: "ko", message: "Failed to upload.", data: fileDetail.name },
+                                                    { state: "ko", message: this.messageUploadFailed, data: fileDetail.name },
                                                     response,
                                                     500
                                                 );
@@ -154,7 +160,7 @@ export default class Skill {
                                                 helperSrc.fileOrFolderDelete(`${pathSkill}${fileDetail.baseName}`);
 
                                                 helperSrc.responseBody(
-                                                    { state: "ko", message: "Invalid path.", data: fileDetail.name },
+                                                    { state: "ko", message: this.messagePathInvalid, data: fileDetail.name },
                                                     response,
                                                     200
                                                 );
@@ -191,7 +197,7 @@ export default class Skill {
                                                                     );
 
                                                                     helperSrc.responseBody(
-                                                                        { state: "ko", message: "Failed to upload.", data: fileDetail.name },
+                                                                        { state: "ko", message: this.messageUploadFailed, data: fileDetail.name },
                                                                         response,
                                                                         500
                                                                     );
@@ -207,7 +213,7 @@ export default class Skill {
                                                                         );
 
                                                                         helperSrc.responseBody(
-                                                                            { state: "ko", message: "Failed to upload.", data: fileDetail.name },
+                                                                            { state: "ko", message: this.messageUploadFailed, data: fileDetail.name },
                                                                             response,
                                                                             500
                                                                         );
@@ -231,7 +237,7 @@ export default class Skill {
                             .catch((error: Error) => {
                                 helperSrc.writeLog("Skill.ts - api() - post(/api/skill-upload) - execute() - catch()", error.message);
 
-                                helperSrc.responseBody({ state: "ko", message: "Failed to upload.", data: fileDetail.name }, response, 500);
+                                helperSrc.responseBody({ state: "ko", message: this.messageUploadFailed, data: fileDetail.name }, response, 500);
                             });
                     }
                 }
@@ -249,7 +255,7 @@ export default class Skill {
                 if (typeof mcpSessionId !== "string") {
                     helperSrc.writeLog("Skill.ts - api() - get(/api/skill-retrieve) - Error", "Missing or invalid header.");
 
-                    helperSrc.responseBody({ state: "ko", message: "Missing or invalid header." }, response, 500);
+                    helperSrc.responseBody({ state: "ko", message: this.messageHeaderInvalid }, response, 500);
                 } else {
                     const detailList = await helperSrc.retrieveSkill(mcpSessionId, "*");
 
@@ -272,9 +278,9 @@ export default class Skill {
                 if (typeof mcpSessionId !== "string") {
                     helperSrc.writeLog("Skill.ts - api() - post(/api/skill-read) - Error", "Missing or invalid header.");
 
-                    helperSrc.responseBody({ state: "ko", message: "Missing or invalid header." }, response, 500);
+                    helperSrc.responseBody({ state: "ko", message: this.messageHeaderInvalid }, response, 500);
                 } else if (!helperSrc.checkPathChild(`${helperSrc.PATH_ROOT}${helperSrc.PATH_FILE}input/${mcpSessionId}/skill/`, fileName)) {
-                    helperSrc.responseBody({ state: "ko", message: "Invalid path." }, response, 200);
+                    helperSrc.responseBody({ state: "ko", message: this.messagePathInvalid }, response, 200);
                 } else {
                     const pathSkill = `${helperSrc.PATH_ROOT}${helperSrc.PATH_FILE}input/${mcpSessionId}/skill/${fileName}/skill.md`;
 
@@ -305,11 +311,11 @@ export default class Skill {
                 if (typeof mcpSessionId !== "string") {
                     helperSrc.writeLog("Skill.ts - api() - post(/api/skill-delete) - Error", "Missing or invalid header.");
 
-                    helperSrc.responseBody({ state: "ko", message: "Missing or invalid header." }, response, 500);
+                    helperSrc.responseBody({ state: "ko", message: this.messageHeaderInvalid }, response, 500);
                 } else {
                     for (let a = 0; a < fileNameList.length; a++) {
                         if (!helperSrc.checkPathChild(`${helperSrc.PATH_ROOT}${helperSrc.PATH_FILE}input/${mcpSessionId}/skill/`, fileNameList[a])) {
-                            helperSrc.responseBody({ state: "ko", message: "Invalid path." }, response, 200);
+                            helperSrc.responseBody({ state: "ko", message: this.messagePathInvalid }, response, 200);
 
                             return;
                         }

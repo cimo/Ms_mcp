@@ -12,6 +12,7 @@ export default class Agent {
     // Variable
     private app: Express.Express;
     private limiter: RateLimitRequestHandler;
+    private messageHeaderInvalid: string;
 
     // Method
     private checkField = (name: string, description: string, skillName: string): string[] => {
@@ -133,6 +134,7 @@ export default class Agent {
     constructor(app: Express.Express, limiter: RateLimitRequestHandler) {
         this.app = app;
         this.limiter = limiter;
+        this.messageHeaderInvalid = "Missing or invalid header.";
     }
 
     tableCreate = async (mcpSessionId: string): Promise<boolean> => {
@@ -173,7 +175,7 @@ export default class Agent {
                 if (typeof mcpSessionId !== "string") {
                     helperSrc.writeLog("Agent.ts - api() - post(/api/agent-create) - Error", "Missing or invalid header.");
 
-                    helperSrc.responseBody({ state: "ko", message: "Missing or invalid header." }, response, 500);
+                    helperSrc.responseBody({ state: "ko", message: this.messageHeaderInvalid }, response, 500);
                 } else {
                     const errorMessageList = this.checkField(name, description, skillName);
 
@@ -211,7 +213,7 @@ export default class Agent {
                 if (typeof mcpSessionId !== "string") {
                     helperSrc.writeLog("Agent.ts - api() - post(/api/agent-update) - Error", "Missing or invalid header.");
 
-                    helperSrc.responseBody({ state: "ko", message: "Missing or invalid header." }, response, 500);
+                    helperSrc.responseBody({ state: "ko", message: this.messageHeaderInvalid }, response, 500);
                 } else {
                     const errorMessageList = this.checkField(name, description, skillName);
 
@@ -243,7 +245,7 @@ export default class Agent {
                 if (typeof mcpSessionId !== "string") {
                     helperSrc.writeLog("Agent.ts - api() - get(/api/agent-retrieve) - Error", "Missing or invalid header.");
 
-                    helperSrc.responseBody({ state: "ko", message: "Missing or invalid header." }, response, 500);
+                    helperSrc.responseBody({ state: "ko", message: this.messageHeaderInvalid }, response, 500);
                 } else {
                     const agentList = await this.tableSelect(mcpSessionId);
 
@@ -266,7 +268,7 @@ export default class Agent {
                 if (typeof mcpSessionId !== "string") {
                     helperSrc.writeLog("Agent.ts - api() - post(/api/agent-delete) - Error", "Missing or invalid header.");
 
-                    helperSrc.responseBody({ state: "ko", message: "Missing or invalid header." }, response, 500);
+                    helperSrc.responseBody({ state: "ko", message: this.messageHeaderInvalid }, response, 500);
                 } else {
                     const isTableDelete = await this.tableDelete(mcpSessionId, id);
 

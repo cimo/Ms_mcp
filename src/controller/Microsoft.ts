@@ -35,6 +35,9 @@ export default class Microsoft {
     private userObject: Record<string, modelMicrosoft.Iuser>;
     private claimsJsonObject: string;
     private configurationObject: Configuration;
+    private messageReadFailed: string;
+    private messageUpdateFailed: string;
+    private messageAccessTokenFailed: string;
 
     // Method
     private base64Url(input: Buffer | string): string {
@@ -75,6 +78,10 @@ export default class Microsoft {
                 authority: `${AD_URL_LOGIN}/${AD_TENANT}`
             }
         };
+
+        this.messageReadFailed = "Failed to read.";
+        this.messageUpdateFailed = "Failed to update.";
+        this.messageAccessTokenFailed = "Failed to get access token.";
     }
 
     loginWithAuthenticationCode = async (bearerToken: string): Promise<modelServer.IdataLoginSession> => {
@@ -168,9 +175,9 @@ export default class Microsoft {
                         if (!user) {
                             helperSrc.writeLog("Microsoft.ts - api() - get(/ad-redirect) - tableSelect()", "Failed to read.");
 
-                            this.userError(state, "Failed to read.");
+                            this.userError(state, this.messageReadFailed);
 
-                            helperSrc.responseBody({ state: "ko", message: "Failed to read." }, response, 500);
+                            helperSrc.responseBody({ state: "ko", message: this.messageReadFailed }, response, 500);
 
                             return;
                         }
@@ -188,9 +195,9 @@ export default class Microsoft {
                                 if (!isTableUpdate) {
                                     helperSrc.writeLog("Microsoft.ts - api() - get(/ad-redirect) - tableUpdate()", "Failed to update.");
 
-                                    this.userError(state, "Failed to update.");
+                                    this.userError(state, this.messageUpdateFailed);
 
-                                    helperSrc.responseBody({ state: "ko", message: "Failed to update." }, response, 500);
+                                    helperSrc.responseBody({ state: "ko", message: this.messageUpdateFailed }, response, 500);
 
                                     return;
                                 }
@@ -214,9 +221,9 @@ export default class Microsoft {
                     .catch((error: Error) => {
                         helperSrc.writeLog("Microsoft.ts - api() - get(/ad-redirect) - codeToToken() - catch()", error.message);
 
-                        this.userError(state, "Failed to get access token.");
+                        this.userError(state, this.messageAccessTokenFailed);
 
-                        helperSrc.responseBody({ state: "ko", message: "Failed to get access token." }, response, 500);
+                        helperSrc.responseBody({ state: "ko", message: this.messageAccessTokenFailed }, response, 500);
                     });
             }
         });

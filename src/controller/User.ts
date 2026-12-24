@@ -14,6 +14,10 @@ export default class User {
     // Variable
     private app: Express.Express;
     private limiter: RateLimitRequestHandler;
+    private messageReadFailed: string;
+    private messageUpdateFailed: string;
+    private messageHeaderInvalid: string;
+    private messageUserNotFound: string;
 
     // Method
     private passwordScrypt = (password: string, salt: string): Promise<string | Error> => {
@@ -108,6 +112,10 @@ export default class User {
     constructor(app: Express.Express, limiter: RateLimitRequestHandler) {
         this.app = app;
         this.limiter = limiter;
+        this.messageReadFailed = "Failed to read.";
+        this.messageUpdateFailed = "Failed to update.";
+        this.messageHeaderInvalid = "Missing or invalid header.";
+        this.messageUserNotFound = "User not found.";
     }
 
     tableCreate = async (): Promise<boolean> => {
@@ -203,7 +211,7 @@ export default class User {
 
             if (!user) {
                 resultObject.mcpSessionId = "";
-                resultObject.message = "Failed to read.";
+                resultObject.message = this.messageReadFailed;
                 resultObject.isError = true;
             } else if (!user.id) {
                 resultObject.mcpSessionId = "";
@@ -223,7 +231,7 @@ export default class User {
 
                         if (!isTableUpdate) {
                             resultObject.mcpSessionId = "";
-                            resultObject.message = "Failed to update.";
+                            resultObject.message = this.messageUpdateFailed;
                             resultObject.isError = true;
                         } else {
                             resultObject.mcpSessionId = mcpSessionId;
@@ -249,16 +257,16 @@ export default class User {
                 if (typeof mcpSessionId !== "string") {
                     helperSrc.writeLog("User.ts - api() - get(/api/user-query) - Error", "Missing or invalid header.");
 
-                    helperSrc.responseBody({ state: "ko", message: "Missing or invalid header." }, response, 500);
+                    helperSrc.responseBody({ state: "ko", message: this.messageHeaderInvalid }, response, 500);
                 } else {
                     const user = await this.tableSelect("", mcpSessionId);
 
                     if (!user) {
                         helperSrc.writeLog("User.ts - api() - get(/api/user-query) - tableSelect()", "Failed to read.");
 
-                        helperSrc.responseBody({ state: "ko", message: "Failed to read." }, response, 500);
+                        helperSrc.responseBody({ state: "ko", message: this.messageReadFailed }, response, 500);
                     } else if (!user.id) {
-                        helperSrc.responseBody({ state: "ko", message: "User not found." }, response, 200);
+                        helperSrc.responseBody({ state: "ko", message: this.messageUserNotFound }, response, 200);
                     } else {
                         helperSrc.responseBody(
                             {
@@ -295,7 +303,7 @@ export default class User {
                 if (typeof mcpSessionId !== "string") {
                     helperSrc.writeLog("User.ts - api() - post(/api/user-update) - Error", "Missing or invalid header.");
 
-                    helperSrc.responseBody({ state: "ko", message: "Missing or invalid header." }, response, 500);
+                    helperSrc.responseBody({ state: "ko", message: this.messageHeaderInvalid }, response, 500);
                 } else {
                     const errorMessageList = this.checkField(name, surname);
 
@@ -307,13 +315,13 @@ export default class User {
                         if (!user) {
                             helperSrc.writeLog("User.ts - api() - post(/api/user-update) - tableSelect()", "Failed to read.");
 
-                            helperSrc.responseBody({ state: "ko", message: "Failed to read." }, response, 500);
+                            helperSrc.responseBody({ state: "ko", message: this.messageReadFailed }, response, 500);
 
                             return;
                         }
 
                         if (!user.id) {
-                            helperSrc.responseBody({ state: "ko", message: "User not found." }, response, 200);
+                            helperSrc.responseBody({ state: "ko", message: this.messageUserNotFound }, response, 200);
 
                             return;
                         }
@@ -323,7 +331,7 @@ export default class User {
                         if (!isTableUpdate) {
                             helperSrc.writeLog("User.ts - api() - post(/api/user-update) - tableUpdate()", "Failed to update.");
 
-                            helperSrc.responseBody({ state: "ko", message: "Failed to update." }, response, 500);
+                            helperSrc.responseBody({ state: "ko", message: this.messageUpdateFailed }, response, 500);
                         } else {
                             helperSrc.responseBody({ state: "ok", message: "User updated successfully." }, response, 200);
                         }

@@ -12,6 +12,7 @@ export default class Setting {
     // Variable
     private app: Express.Express;
     private limiter: RateLimitRequestHandler;
+    private messageHeaderInvalid: string;
 
     // Method
     private checkField = (llm: modelSetting.Illm): string[] => {
@@ -117,6 +118,7 @@ export default class Setting {
     constructor(app: Express.Express, limiter: RateLimitRequestHandler) {
         this.app = app;
         this.limiter = limiter;
+        this.messageHeaderInvalid = "Missing or invalid header.";
     }
 
     tableCreate = async (mcpSessionId: string): Promise<boolean> => {
@@ -170,7 +172,7 @@ export default class Setting {
                 if (typeof mcpSessionId !== "string") {
                     helperSrc.writeLog("Setting.ts - api() - get(/api/setting-query) - Error", "Missing or invalid header.");
 
-                    helperSrc.responseBody({ state: "ko", message: "Missing or invalid header." }, response, 500);
+                    helperSrc.responseBody({ state: "ko", message: this.messageHeaderInvalid }, response, 500);
                 } else {
                     const setting = await this.tableSelect(mcpSessionId);
 
@@ -211,7 +213,7 @@ export default class Setting {
                 if (typeof mcpSessionId !== "string") {
                     helperSrc.writeLog("Setting.ts - api() - post(/api/setting-update) - Error", "Missing or invalid header.");
 
-                    helperSrc.responseBody({ state: "ko", message: "Missing or invalid header." }, response, 500);
+                    helperSrc.responseBody({ state: "ko", message: this.messageHeaderInvalid }, response, 500);
                 } else {
                     const errorMessageList = this.checkField(llm);
 

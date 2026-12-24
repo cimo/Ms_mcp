@@ -237,6 +237,12 @@ export const fileCheckSize = (byte: number): boolean => {
     return true;
 };
 
+export const fileCheckOfficeEncrypted = (buffer: Uint8Array): boolean => {
+    const magicByteList: modelHelperSrc.IfileDetailMagicByte[] = [{ offset: 0, bytes: [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1] }];
+
+    return fileMagicByteMatch(magicByteList, buffer) && Buffer.from(buffer).includes("EncryptedPackage", 0, "utf16le");
+};
+
 export const fileDetail = async (value: string, buffer?: Uint8Array, isOnlyByte = true): Promise<modelHelperSrc.IfileDetail> => {
     let resultObject = {} as modelHelperSrc.IfileDetail;
 
@@ -283,11 +289,11 @@ export const fileDetail = async (value: string, buffer?: Uint8Array, isOnlyByte 
         { mimeType: "text/yaml", extension: "yml", category: "code" },
         { mimeType: "text/x-sh", extension: "sh", category: "code" },
         { mimeType: "font/ttf", extension: "ttf", category: "font", magicByteList: [{ offset: 0, bytes: [0x00, 0x01, 0x00, 0x00, 0x00] }] },
-        { mimeType: "font/otf", extension: "otf", category: "font", magicByteList: [{ offset: 0, bytes: [0x4f, 0x54, 0x54, 0x4f] }] },
+        { mimeType: "font/otf", extension: "otf", category: "font", magicByteList: [{ offset: 0, bytes: [0x4f, 0x54, 0x54, 0x4f, 0x00] }] },
         { mimeType: "font/woff", extension: "woff", category: "font", magicByteList: [{ offset: 0, bytes: [0x77, 0x4f, 0x46, 0x46] }] },
         { mimeType: "font/woff2", extension: "woff2", category: "font", magicByteList: [{ offset: 0, bytes: [0x77, 0x4f, 0x46, 0x32] }] },
+        { mimeType: "image/jpeg", extension: "jpeg", category: "image", magicByteList: [{ offset: 0, bytes: [0xff, 0xd8, 0xff] }] },
         { mimeType: "image/jpeg", extension: "jpg", category: "image", magicByteList: [{ offset: 0, bytes: [0xff, 0xd8, 0xff] }] },
-        { mimeType: "image/jpeg", extension: "jpeg", category: "image" },
         {
             mimeType: "image/png",
             extension: "png",
@@ -304,10 +310,21 @@ export const fileDetail = async (value: string, buffer?: Uint8Array, isOnlyByte 
                 { offset: 8, bytes: [0x57, 0x45, 0x42, 0x50] }
             ]
         },
-        { mimeType: "image/bmp", extension: "bmp", category: "image", magicByteList: [{ offset: 0, bytes: [0x42, 0x4d] }] },
+        {
+            mimeType: "image/bmp",
+            extension: "bmp",
+            category: "image",
+            magicByteList: [
+                { offset: 0, bytes: [0x42, 0x4d] },
+                { offset: 6, bytes: [0x00, 0x00, 0x00, 0x00] }
+            ]
+        },
+        { mimeType: "image/tiff", extension: "tif", category: "image", magicByteList: [{ offset: 0, bytes: [0x49, 0x49, 0x2a, 0x00] }] },
+        { mimeType: "image/tiff", extension: "tif", category: "image", magicByteList: [{ offset: 0, bytes: [0x4d, 0x4d, 0x00, 0x2a] }] },
         { mimeType: "image/tiff", extension: "tiff", category: "image", magicByteList: [{ offset: 0, bytes: [0x49, 0x49, 0x2a, 0x00] }] },
         { mimeType: "image/tiff", extension: "tiff", category: "image", magicByteList: [{ offset: 0, bytes: [0x4d, 0x4d, 0x00, 0x2a] }] },
         { mimeType: "image/x-icon", extension: "ico", category: "image", magicByteList: [{ offset: 0, bytes: [0x00, 0x00, 0x01, 0x00] }] },
+        { mimeType: "video/mp4", extension: "mp4", category: "video", magicByteList: [{ offset: 4, bytes: [0x66, 0x74, 0x79, 0x70] }] },
         {
             mimeType: "image/avif",
             extension: "avif",
@@ -321,8 +338,19 @@ export const fileDetail = async (value: string, buffer?: Uint8Array, isOnlyByte 
             magicByteList: [{ offset: 4, bytes: [0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x73] }]
         },
         { mimeType: "image/svg+xml", extension: "svg", category: "image" },
-        { mimeType: "audio/mpeg", extension: "mp3", category: "audio", magicByteList: [{ offset: 0, bytes: [0x49, 0x44, 0x33] }] },
+        {
+            mimeType: "audio/mpeg",
+            extension: "mp3",
+            category: "audio",
+            magicByteList: [
+                { offset: 0, bytes: [0x49, 0x44, 0x33] },
+                { offset: 4, bytes: [0x00] }
+            ]
+        },
         { mimeType: "audio/mpeg", extension: "mp3", category: "audio", magicByteList: [{ offset: 0, bytes: [0xff, 0xfb] }] },
+        { mimeType: "audio/mpeg", extension: "mp3", category: "audio", magicByteList: [{ offset: 0, bytes: [0xff, 0xfa] }] },
+        { mimeType: "audio/mpeg", extension: "mp3", category: "audio", magicByteList: [{ offset: 0, bytes: [0xff, 0xf3] }] },
+        { mimeType: "audio/mpeg", extension: "mp3", category: "audio", magicByteList: [{ offset: 0, bytes: [0xff, 0xf2] }] },
         {
             mimeType: "audio/wav",
             extension: "wav",
@@ -334,7 +362,6 @@ export const fileDetail = async (value: string, buffer?: Uint8Array, isOnlyByte 
         },
         { mimeType: "audio/ogg", extension: "ogg", category: "audio", magicByteList: [{ offset: 0, bytes: [0x4f, 0x67, 0x67, 0x53] }] },
         { mimeType: "audio/flac", extension: "flac", category: "audio", magicByteList: [{ offset: 0, bytes: [0x66, 0x4c, 0x61, 0x43] }] },
-        { mimeType: "video/mp4", extension: "mp4", category: "video", magicByteList: [{ offset: 4, bytes: [0x66, 0x74, 0x79, 0x70] }] },
         {
             mimeType: "video/avi",
             extension: "avi",
@@ -353,12 +380,24 @@ export const fileDetail = async (value: string, buffer?: Uint8Array, isOnlyByte 
             category: "document",
             magicByteList: [{ offset: 0, bytes: [0x50, 0x4b, 0x03, 0x04] }]
         },
+        {
+            mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            extension: "docx",
+            category: "document",
+            magicByteList: [{ offset: 0, bytes: [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1] }]
+        },
         { mimeType: "application/vnd.ms-excel", extension: "xls", category: "document" },
         {
             mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             extension: "xlsx",
             category: "document",
             magicByteList: [{ offset: 0, bytes: [0x50, 0x4b, 0x03, 0x04] }]
+        },
+        {
+            mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            extension: "xlsx",
+            category: "document",
+            magicByteList: [{ offset: 0, bytes: [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1] }]
         },
         { mimeType: "application/vnd.ms-powerpoint", extension: "ppt", category: "document" },
         {
@@ -367,10 +406,37 @@ export const fileDetail = async (value: string, buffer?: Uint8Array, isOnlyByte 
             category: "document",
             magicByteList: [{ offset: 0, bytes: [0x50, 0x4b, 0x03, 0x04] }]
         },
-        { mimeType: "application/vnd.oasis.opendocument.text", extension: "odt", category: "document" },
-        { mimeType: "application/vnd.oasis.opendocument.spreadsheet", extension: "ods", category: "document" },
-        { mimeType: "application/vnd.oasis.opendocument.presentation", extension: "odp", category: "document" },
+        {
+            mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            extension: "pptx",
+            category: "document",
+            magicByteList: [{ offset: 0, bytes: [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1] }]
+        },
+        {
+            mimeType: "application/vnd.oasis.opendocument.text",
+            extension: "odt",
+            category: "document",
+            magicByteList: [{ offset: 0, bytes: [0x50, 0x4b, 0x03, 0x04] }]
+        },
+        {
+            mimeType: "application/vnd.oasis.opendocument.spreadsheet",
+            extension: "ods",
+            category: "document",
+            magicByteList: [{ offset: 0, bytes: [0x50, 0x4b, 0x03, 0x04] }]
+        },
+        {
+            mimeType: "application/vnd.oasis.opendocument.presentation",
+            extension: "odp",
+            category: "document",
+            magicByteList: [{ offset: 0, bytes: [0x50, 0x4b, 0x03, 0x04] }]
+        },
         { mimeType: "application/zip", extension: "zip", category: "archive", magicByteList: [{ offset: 0, bytes: [0x50, 0x4b, 0x03, 0x04] }] },
+        {
+            mimeType: "application/x-cfb",
+            extension: "cfb",
+            category: "archive",
+            magicByteList: [{ offset: 0, bytes: [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1] }]
+        },
         {
             mimeType: "application/x-rar-compressed",
             extension: "rar",
@@ -409,7 +475,7 @@ export const fileDetail = async (value: string, buffer?: Uint8Array, isOnlyByte 
             mimeType: "application/x-sqlite3",
             extension: "db",
             category: "database",
-            magicByteList: [{ offset: 0, bytes: [0x53, 0x51, 0x4c, 0x69, 0x74, 0x65, 0x20] }]
+            magicByteList: [{ offset: 0, bytes: [0x53, 0x51, 0x4c, 0x69, 0x74, 0x65, 0x20, 0x66, 0x6f, 0x72, 0x6d, 0x61, 0x74, 0x20, 0x33, 0x00] }]
         }
     ];
 
@@ -431,16 +497,25 @@ export const fileDetail = async (value: string, buffer?: Uint8Array, isOnlyByte 
         }
     }
 
-    if ((!resultObject.mimeType || resultObject.mimeType === "application/zip") && value !== "") {
+    if (!resultObject.mimeType || resultObject.mimeType === "application/zip" || resultObject.mimeType === "application/x-cfb") {
         const extensionIndex = value.lastIndexOf(".");
         const extension = extensionIndex !== -1 ? value.slice(extensionIndex + 1).toLowerCase() : "";
+        const isOfficeEncrypted = buffer !== undefined && fileCheckOfficeEncrypted(buffer);
 
         for (let a = 0; a < signatureList.length; a++) {
             if (signatureList[a].extension === extension) {
                 const magicByteList = signatureList[a].magicByteList;
 
                 if (buffer && magicByteList && !fileMagicByteMatch(magicByteList, buffer)) {
-                    break;
+                    continue;
+                }
+
+                if (resultObject.mimeType && signatureList[a].category !== "document") {
+                    continue;
+                }
+
+                if (resultObject.mimeType === "application/x-cfb" && magicByteList && !isOfficeEncrypted) {
+                    continue;
                 }
 
                 resultObject = {
@@ -576,7 +651,9 @@ export const fileOrFolderRename = (
             } else {
                 Fs.rename(checkPathResolve(`${pathNew}${fileNameOld}`), checkPathResolve(`${pathNew}${fileNameNew}`), (error) => {
                     if (error) {
-                        resolve(error);
+                        Fs.rename(checkPathResolve(pathNew), checkPathResolve(pathOld), () => {
+                            resolve(error);
+                        });
 
                         return;
                     }
